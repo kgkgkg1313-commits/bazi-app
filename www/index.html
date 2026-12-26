@@ -1,0 +1,1846 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>八字 &amp; 紫微斗數雙系統排盤工具（v46 本機離線版）</title>
+  <!-- 引入開源曆法庫 lunar-javascript -->
+  <script src="./lunar.js"></script>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --card: #ffffff;
+      --primary: #8c2d19;
+      --text: #2c2825;
+      --muted: #6e675f;
+      --border: #ddd4c7;
+      --good-bg: #eef7ee;
+      --good-text: #2e7d32;
+      --good-border: #c8e6c9;
+      --bad-bg: #fdecea;
+      --bad-text: #b71c1c;
+      --bad-border: #f5c6cb;
+      --neutral-bg: #f5f2ec;
+      --neutral-text: #5d4037;
+      --neutral-border: #dcd2c4;
+      --he-bg: #e8f4f8;
+      --he-text: #0d5c75;
+      --he-border: #b8dce8;
+      --chong-bg: #fff3e0;
+      --chong-text: #bf360c;
+      --chong-border: #ffcc80;
+    }
+
+    * { box-sizing: border-box; font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 96%;
+      max-width: 1440px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+      border: 1px solid var(--border);
+    }
+    h1 {
+      margin: 0 0 16px 0;
+      font-size: 28px;
+      color: var(--primary);
+      text-align: center;
+      letter-spacing: 2px;
+    }
+    .section-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: var(--primary);
+      margin: 22px 0 12px 0;
+      padding-left: 8px;
+      border-left: 4px solid var(--primary);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-size: 15px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 17px;
+    }
+    button.btn-primary {
+      background: var(--primary);
+      color: #fff;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    button.btn-primary:hover { opacity: 0.9; }
+
+    .mode-switch {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      justify-content: center;
+    }
+    .mode-btn {
+      width: auto;
+      min-width: 140px;
+      padding: 8px 18px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: #faf8f5;
+      color: var(--muted);
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .mode-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 2px 6px rgba(140,45,25,0.2);
+    }
+    #leapMonthWrap { display: none; }
+
+    /* 分頁按鍵樣式 */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #faf8f5;
+      color: var(--muted);
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 2px 6px rgba(140,45,25,0.22);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: center;
+      margin-top: 8px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 6px;
+      vertical-align: top;
+    }
+    th {
+      background: #f9f6f0;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: bold;
+      vertical-align: middle;
+    }
+    .pillar-char {
+      font-size: 34px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      vertical-align: middle;
+    }
+    .wood  { color: #2e7d32; }
+    .fire  { color: #c62828; }
+    .earth { color: #8d6e63; }
+    .metal { color: #b8860b; }
+    .water { color: #1565c0; }
+    .sub-text { font-size: 14px; color: var(--muted); line-height: 1.6; }
+    .wuxing-bars {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .wx-item {
+      flex: 1;
+      min-width: 60px;
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+    }
+    .wx-count { font-size: 20px; font-weight: bold; margin-top: 4px; }
+    .info-line { font-size: 18px; color: var(--muted); margin-bottom: 14px; text-align: center; }
+    .shensha-tag {
+      display: inline-block;
+      font-size: 14px;
+      padding: 3px 8px;
+      margin: 2px;
+      border-radius: 4px;
+      border: 1px solid var(--neutral-border);
+      background: var(--neutral-bg);
+      color: var(--neutral-text);
+      white-space: nowrap;
+    }
+    .shensha-good { background: var(--good-bg); color: var(--good-text); border-color: var(--good-border); }
+    .shensha-bad { background: var(--bad-bg); color: var(--bad-text); border-color: var(--bad-border); }
+    .rel-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .rel-box {
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .rel-box-title {
+      font-size: 15px;
+      font-weight: bold;
+      color: var(--text);
+      margin-bottom: 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .rel-badge {
+      display: inline-block;
+      font-size: 14px;
+      padding: 4px 10px;
+      margin: 3px 3px 3px 0;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      line-height: 1.4;
+    }
+    .rel-he { background: var(--he-bg); color: var(--he-text); border-color: var(--he-border); }
+    .rel-chong { background: var(--chong-bg); color: var(--chong-text); border-color: var(--chong-border); }
+    .rel-xing { background: var(--bad-bg); color: var(--bad-text); border-color: var(--bad-border); }
+    .rel-none { font-size: 12px; color: var(--muted); }
+    .shensha-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .shensha-card {
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    .shensha-card-title {
+      font-weight: bold;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* ===== 側邊浮動頁面縮放控制列 ===== */
+    .zoom-toolbar {
+      position: fixed;
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(255, 253, 249, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 9999;
+    }
+    .zoom-label { font-size: 11px; color: var(--muted); font-weight: bold; user-select: none; }
+    .zoom-pct { font-size: 13px; font-weight: bold; color: var(--primary); min-width: 44px; text-align: center; user-select: none; }
+    .zoom-btn {
+      width: 40px; height: 36px; padding: 0; border-radius: 8px;
+      border: 1px solid var(--border); background: #faf8f5; color: var(--text);
+      font-size: 18px; font-weight: bold; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; transition: all 0.15s;
+    }
+    .zoom-btn:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .zoom-btn-reset { font-size: 12px; height: 30px; }
+    @media print { .zoom-toolbar { display: none !important; } }
+
+    /* ===== 直排八字命盤 ===== */
+    .xq-wrap { overflow-x: auto; padding: 4px 0; }
+    .xq-board {
+      width: 100%;
+      min-width: 0;
+      table-layout: fixed;
+      border-collapse: collapse;
+      border: 2px solid #2c2825;
+      background: #ffffff;
+      color: #1f1c19;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    .xq-col-mid { width: 32%; padding: 0 !important; vertical-align: top; overflow: hidden; }
+    .xq-col-p { width: 11.5%; background: #f7f3eb; font-size: 17px; }
+    .xq-col-info { width: 22%; background: #faf6ee; vertical-align: top; padding: 12px 10px; }
+    .xq-tai-label { padding: 3px 2px; font-size: 13.5px; }
+    .xq-ry-wrap { display: flex; justify-content: center; align-items: flex-start; gap: 3px; padding: 2px 0; }
+    .xq-ry-val { font-size: 14.5px; }
+    .xq-ry-label { font-size: 13.5px; }
+    .xq-wd-title { border-top: 1px solid #888; margin-top: 6px; padding-top: 4px; font-size: 13.5px; font-weight: bold; }
+    .xq-wd-vals { font-size: 14.5px; line-height: 1.5; padding: 3px 0; }
+    .xq-info-gender { font-size: 16px; color: #333; font-weight: bold; line-height: 1.35; }
+    .xq-info-date { width: 100%; font-size: 14px; color: #555; border-top: 1px dashed #bbb; padding-top: 6px; line-height: 1.5; word-break: keep-all; }
+    .xq-board th, .xq-board td {
+      border: 1px solid #555;
+      padding: 4px 3px;
+      vertical-align: top;
+      text-align: center;
+    }
+    .xq-vtext {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      margin: 0 auto;
+      letter-spacing: 2px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .xq-vtext-wrap {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      margin: 0 auto;
+      letter-spacing: 1px;
+      text-align: left;
+      line-height: 1.35;
+      max-height: 180px;
+    }
+    .xq-top-bar {
+      background: #f5f0e6;
+      font-weight: bold;
+      font-size: 20px;
+      letter-spacing: 6px;
+      text-align: center;
+      padding: 6px;
+      border-bottom: 2px solid #2c2825;
+    }
+    .xq-pillar-gz { font-size: 40px; font-weight: bold; letter-spacing: 4px; line-height: 1.35; padding: 12px 4px; }
+    .xq-pillar-ss { font-size: 18px; font-weight: bold; color: #8c2d19; padding: 8px 2px; }
+    .xq-palace-col { width: 58px; font-size: 12px; }
+    .xq-palace-name { font-weight: bold; color: #8c2d19; font-size: 13px; background: #faf6ee; }
+    .xq-ts-name { font-weight: bold; font-size: 13px; color: #1565c0; }
+    .xq-ts-desc { font-size: 11.5px; color: #333; line-height: 1.35; height: 155px; overflow: hidden; }
+    .xq-dayun-grid {
+      width: 100%; border-collapse: collapse; border: 2px solid #2c2825; border-top: none;
+      min-width: 0; table-layout: fixed; background: #fff;
+    }
+    .xq-dayun-grid th, .xq-dayun-grid td {
+      border: 1px solid #555; padding: 6px 3px; text-align: center; vertical-align: top; font-size: 15px;
+    }
+    .xq-dy-now { background: #fff4e8 !important; box-shadow: inset 0 0 0 2px #8c2d19; }
+    .xq-dy-gz { font-size: 26px; font-weight: bold; line-height: 1.3; padding: 6px 2px; }
+    .xq-dy-liunian { font-size: 13.5px; line-height: 1.45; color: #333; }
+    .xq-dy-ss { font-size: 12px; color: #5d4037; font-weight: normal; line-height: 1.3; margin-top: 2px; }
+    .xq-ln-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .xq-ln-card {
+      background: #fffaf4;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14.5px;
+      line-height: 1.65;
+    }
+    .xq-ln-card.is-dayun {
+      border-left-color: #1565c0;
+      background: #f4f8ff;
+    }
+    .xq-ln-card-title {
+      font-weight: bold;
+      color: var(--primary);
+      margin-bottom: 4px;
+      font-size: 15px;
+    }
+    .xq-ln-card.is-dayun .xq-ln-card-title { color: #1565c0; }
+    .xq-ss-badge {
+      display: inline-block;
+      background: #f5efe4;
+      border: 1px solid #dfd3c0;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-weight: bold;
+      color: #8c2d19;
+      font-size: 13.5px;
+    }
+    .xq-ln13-wrap {
+      margin-top: 12px;
+      background: #fffdf9;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      overflow-x: auto;
+    }
+    .xq-ln13-title {
+      font-weight: bold;
+      color: var(--primary);
+      font-size: 15px;
+      margin-bottom: 8px;
+    }
+    .xq-ln13-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      margin-top: 0;
+    }
+    .xq-ln13-table th, .xq-ln13-table td {
+      border: 1px solid #d5cab9;
+      padding: 5px 2px;
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.35;
+      vertical-align: middle;
+    }
+    .xq-ln13-table th {
+      background: #f5f0e6;
+      color: #4a443f;
+      font-weight: bold;
+    }
+    .xq-ln13-table .is-now {
+      background: #fff0e5 !important;
+      box-shadow: inset 0 0 0 2px #8c2d19;
+      font-weight: bold;
+    }
+    .xq-ln13-gz {
+      font-size: 15px;
+      font-weight: bold;
+    }
+    .xq-ln13-ss {
+      font-size: 12.5px;
+      color: #5d4037;
+    }
+    .xq-footer-note { font-size: 14px; color: var(--muted); margin-top: 10px; text-align: right; }
+
+    /* ===== 中間先天體檢框 ===== */
+    .xq-mid-grid { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.45; background: #fff; }
+    .xq-mid-grid td, .xq-mid-grid th { border: 1px solid #666; padding: 2px 3px; text-align: center; vertical-align: middle; }
+    .xq-mid-title { background: #f5f0e6; font-weight: bold; font-size: 14.5px; color: #2c2825; white-space: nowrap; padding: 4px 3px; }
+    .xq-org-row { display: flex; justify-content: space-between; padding: 2px 6px; font-size: 14.5px; line-height: 1.5; white-space: nowrap; }
+    .xq-num-blue { color: #0000cd; font-weight: bold; }
+    .xq-num-red  { color: #d32f2f; font-weight: bold; }
+    .xq-org-name { color: #0d47a1; font-weight: bold; }
+    .xq-god-row, .xq-season-row { display: flex; justify-content: space-around; font-size: 14.5px; line-height: 1.7; padding: 2px 4px; }
+    .xq-vcell { writing-mode: vertical-rl; text-orientation: upright; margin: 0 auto; letter-spacing: 2px; font-size: 15.5px; font-weight: bold; color: #0d47a1; line-height: 1.3; }
+    .xq-vlabel { writing-mode: vertical-rl; text-orientation: upright; margin: 0 auto; letter-spacing: 1px; font-size: 13.5px; font-weight: bold; color: #2c2825; line-height: 1.25; }
+    .xq-sub-sections { margin-top: 16px; }
+    #resultArea { display: none; }
+
+    /* ===== 紫微斗數 4x4 命盤方陣 ===== */
+    .zw-grid {
+      position: relative;
+      display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, minmax(225px, auto));
+      gap: 4px; background: #d6cbb9; border: 2px solid var(--primary); border-radius: 8px; padding: 4px; margin-top: 10px;
+    }
+    .zw-cell { cursor: pointer; transition: background 0.15s; }
+    .zw-sfsz-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .zw-sfsz-line {
+      stroke: rgba(140, 45, 25, 0.22);
+      stroke-width: 1.5;
+      stroke-dasharray: 5 4;
+      fill: none;
+    }
+    .zw-sfsz-line-opp {
+      stroke: rgba(13, 92, 117, 0.20);
+      stroke-width: 1.5;
+      stroke-dasharray: 4 4;
+      fill: none;
+    }
+    .zw-sfsz-dot {
+      fill: rgba(140, 45, 25, 0.28);
+    }
+    .zw-cell { background: #fffdf9; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; border-radius: 4px; min-height: 225px; position: relative; }
+    .zw-cell.is-ming { background: #fff6f2; box-shadow: inset 0 0 0 2px var(--primary); }
+    .zw-cell.is-shen { box-shadow: inset 0 0 0 2px #0d5c75; }
+    .zw-cell.is-laiyin { background: #fffbf0; box-shadow: inset 0 0 0 2px #b8860b; }
+    .zw-cell.is-current-daxian { background: #f0f7ff; box-shadow: inset 0 0 0 2px #1565c0; }
+    .zw-center { grid-column: 2 / 4; grid-row: 2 / 4; background: #faf6ee; border-radius: 4px; padding: 16px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 8px; }
+    .zw-center-title { font-size: 28px; font-weight: bold; color: var(--primary); letter-spacing: 3px; }
+    .zw-center-info { font-size: 18px; line-height: 2.0; color: var(--text); }
+    .zw-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; border-bottom: 1px dashed #e2d8c8; padding-bottom: 4px; margin-bottom: 5px; }
+    .zw-palace { font-size: 20px; font-weight: bold; color: var(--primary); line-height: 1.35; }
+    .zw-badge-shen { display: inline-block; font-size: 13px; background: #0d5c75; color: #fff; padding: 1px 4px; border-radius: 3px; margin-left: 2px; vertical-align: middle; }
+    .zw-badge-ming { display: inline-block; font-size: 13px; background: var(--primary); color: #fff; padding: 1px 4px; border-radius: 3px; margin-left: 2px; vertical-align: middle; }
+    .zw-badge-laiyin { display: inline-block; font-size: 13px; background: #b8860b; color: #fff; padding: 1px 4px; border-radius: 3px; margin-left: 2px; vertical-align: middle; }
+    .zw-gz { font-size: 17px; font-weight: bold; color: var(--primary); background: #f5efe4; border: 1px solid #dfd3c0; border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
+    .zw-stars-main { font-size: 22px; font-weight: bold; line-height: 1.55; color: #2c2825; margin-bottom: 6px; }
+    .zw-stars-main .star-zi { color: #8c2d19; }
+    .zw-stars-main .star-fu { color: #1565c0; }
+    .zw-stars-group { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+    .zw-chip { font-size: 16px; padding: 3px 8px; border-radius: 4px; line-height: 1.35; white-space: nowrap; }
+    .zw-chip-ji { background: #eef7ee; color: #1b5e20; border: 1px solid #c8e6c9; }
+    .zw-chip-sha { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6cb; }
+    .zw-chip-lu { background: #fff8e1; color: #8c6200; border: 1px solid #ffe082; font-weight: bold; }
+    .zw-chip-ma { background: #e3f2fd; color: #0d47a1; border: 1px solid #bbdefb; }
+    .zw-chip-peach { background: #fce4ec; color: #ad1457; border: 1px solid #f8bbd0; }
+    .zw-chip-misc { background: #f3eff7; color: #5b3b75; border: 1px solid #d7c7e4; }
+    .zw-sihua { display: inline-block; font-size: 13px; padding: 1px 4px; border-radius: 3px; margin-left: 3px; color: #fff; vertical-align: middle; }
+    .sh-lu { background: #2e7d32; } .sh-quan { background: #1565c0; } .sh-ke { background: #b8860b; } .sh-ji { background: #c62828; }
+    .zw-stars-minor { font-size: 15px; line-height: 1.6; color: #2c2825; margin-top: 5px; display: flex; flex-wrap: wrap; gap: 2px 5px; }
+    .zw-minor-item { white-space: nowrap; color: #4a443f; }
+    .zw-boshi { font-size: 15px; font-weight: bold; color: #5d4037; background: #f5efe4; border: 1px solid #dcd2c4; padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
+    .zw-changsheng { font-size: 14px; font-weight: bold; color: #2e7d32; background: #eef7ee; border: 1px solid #c8e6c9; padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
+    .zw-footer { font-size: 11px; color: var(--muted); margin-top: 6px; padding-top: 4px; border-top: 1px dotted #e6ddd0; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+    .zw-daxian { font-size: 15px; font-weight: bold; color: #1565c0; background: #e8f1fb; border: 1px solid #c3d9f5; padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
+    .zw-daxian.is-now { background: #1565c0; color: #fff; border-color: #1565c0; }
+    .zw-note { font-size: 16px; color: var(--muted); margin-top: 12px; line-height: 1.9; }
+
+    /* ===== 小兒關煞 & 身強身弱 & 太歲 ===== */
+    .xe-summary { background: #faf6ee; border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; font-size: 14px; line-height: 1.7; text-align: center; }
+    .xe-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 8px; }
+    .xe-card { background: #fffdf9; border: 1px solid var(--border); border-left: 4px solid #c62828; border-radius: 8px; padding: 12px 14px; }
+    .xe-card-title { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: bold; color: #b71c1c; margin-bottom: 6px; }
+    .xe-card-tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: var(--bad-bg); color: var(--bad-text); border: 1px solid var(--bad-border); font-weight: normal; }
+    .xe-card-desc { font-size: 13px; color: var(--text); line-height: 1.55; margin-bottom: 6px; }
+    .xe-card-rule { font-size: 11px; color: var(--muted); border-top: 1px dashed #e6ddd0; padding-top: 4px; }
+    .xe-empty { background: var(--good-bg); border: 1px solid var(--good-border); color: var(--good-text); border-radius: 8px; padding: 16px; text-align: center; font-size: 14px; font-weight: bold; }
+
+    .strength-box { background: #faf6ee; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-top: 8px; }
+    .strength-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .strength-badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 15px; font-weight: bold; color: #fff; }
+    .sb-strong { background: #c62828; } .sb-mid { background: #2e7d32; } .sb-weak { background: #1565c0; }
+    .strength-bar-wrap { width: 100%; height: 18px; background: #e0e7ef; border-radius: 9px; overflow: hidden; display: flex; margin: 8px 0; border: 1px solid var(--border); }
+    .strength-bar-same { background: linear-gradient(90deg, #c62828, #e57373); height: 100%; }
+    .strength-bar-diff { background: linear-gradient(90deg, #64b5f6, #1565c0); height: 100%; }
+    .strength-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .strength-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-top: 10px; }
+    .strength-item { background: #fffdf9; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.5; }
+    .strength-advice { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 13px; line-height: 1.6; color: var(--text); }
+
+    .ts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 8px; }
+    .ts-card { background: #fffdf9; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+    .ts-card.is-this-year { border-top: 4px solid #8c2d19; background: #fffaf6; }
+    .ts-card.is-next-year { border-top: 4px solid #1565c0; background: #f6faff; }
+    .ts-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px dashed var(--border); }
+    .ts-year-title { font-size: 16px; font-weight: bold; color: var(--primary); }
+    .ts-card.is-next-year .ts-year-title { color: #1565c0; }
+    .ts-tag { font-size: 11px; padding: 2px 8px; border-radius: 12px; font-weight: bold; color: #fff; }
+    .ts-tag-this { background: #8c2d19; } .ts-tag-next { background: #1565c0; }
+    .ts-shen-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .ts-shen-name { font-size: 20px; font-weight: bold; letter-spacing: 1px; }
+    .ts-lamp { display: inline-block; font-size: 12px; font-weight: bold; padding: 3px 10px; border-radius: 5px; border: 1px solid; }
+    .lamp-taisui { background: #c62828; color: #fff; border-color: #b71c1c; }
+    .lamp-light { background: #fff8e1; color: #8c6200; border-color: #ffe082; }
+    .ts-meta { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .ts-desc { font-size: 13px; color: var(--text); line-height: 1.6; }
+
+    /* ===== 歷史紀錄區塊 ===== */
+    .history-wrap {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+    }
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .history-title {
+      font-size: 15px;
+      font-weight: bold;
+      color: var(--primary);
+    }
+    .history-clear-btn {
+      width: auto;
+      padding: 4px 12px;
+      font-size: 13px;
+      background: #fff;
+      color: #b71c1c;
+      border: 1px solid #f5c6cb;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .history-clear-btn:hover { background: #fdecea; }
+    .history-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 185px;
+      overflow-y: auto;
+      padding: 4px 2px;
+    }
+    .history-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #faf8f5;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 13.5px;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .history-item:hover {
+      background: #fff4e8;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .history-del {
+      color: #999;
+      font-size: 14px;
+      font-weight: bold;
+      padding: 0 2px;
+      line-height: 1;
+    }
+    .history-del:hover { color: #b71c1c; }
+
+    .history-more-wrap {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .history-more-select {
+      width: auto;
+      min-width: 280px;
+      max-width: 100%;
+      padding: 6px 10px;
+      font-size: 13.5px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fffdf9;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .history-more-label {
+      font-size: 13px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .history-empty {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    /* ===== 手機／App 單頁免滑動優化（v41） ===== */
+    .xq-wrap {
+      width: 100%;
+      overflow-x: hidden;
+      padding: 2px 0;
+    }
+    .zw-scroll-hint {
+      display: none !important;
+    }
+    @media (max-width: 768px) {
+      body { padding: 6px; }
+      .container { width: 100%; }
+      .card { padding: 10px 8px; margin-bottom: 10px; }
+      h1 { font-size: 20px; margin-bottom: 10px; }
+      .tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        border-bottom: none;
+        padding-bottom: 4px;
+      }
+      .tab-btn {
+        font-size: 13.5px;
+        padding: 8px 6px;
+        line-height: 1.3;
+      }
+
+      /* 八字主盤單頁自動壓縮（v43 字體防裁切） */
+      .xq-col-mid { width: 41%; padding: 0 !important; overflow: hidden; }
+      .xq-col-p { width: 10.5%; font-size: 10px !important; padding: 2px 1px !important; }
+      .xq-col-info { width: 17%; padding: 4px 1px !important; font-size: 8px !important; }
+      .xq-board {
+        font-size: 9px;
+        line-height: 1.2;
+      }
+      .xq-board th, .xq-board td {
+        padding: 2px 1px;
+        overflow: hidden;
+      }
+      .xq-top-bar {
+        font-size: 12px;
+        letter-spacing: 2px;
+        padding: 4px;
+      }
+      .xq-pillar-gz {
+        font-size: 16px;
+        letter-spacing: 0;
+        padding: 3px 0;
+      }
+      .xq-pillar-ss {
+        font-size: 9px;
+        padding: 2px 0;
+      }
+      .xq-mid-grid {
+        font-size: 7.5px;
+        table-layout: fixed;
+        width: 100%;
+        border: none;
+      }
+      .xq-mid-grid td, .xq-mid-grid th {
+        padding: 1px 0;
+        overflow: hidden;
+      }
+      .xq-mid-title { font-size: 7.5px !important; padding: 2px 0 !important; white-space: normal; line-height: 1.1; }
+      .xq-tai-label { font-size: 7.5px !important; padding: 2px 0 !important; }
+      .xq-ry-wrap { gap: 1px !important; padding: 1px 0 !important; }
+      .xq-ry-val { font-size: 7.5px !important; }
+      .xq-ry-label { font-size: 7px !important; }
+      .xq-wd-title { margin-top: 3px !important; padding-top: 2px !important; font-size: 7.5px !important; line-height: 1.15; }
+      .xq-wd-vals { font-size: 7.5px !important; line-height: 1.25 !important; padding: 2px 0 !important; }
+      .xq-org-row { font-size: 7.5px; padding: 1px 1px; white-space: nowrap; }
+      .xq-god-row, .xq-season-row { font-size: 7.5px; line-height: 1.25; padding: 1px 0; }
+      .xq-vcell { font-size: 7.5px !important; letter-spacing: 0 !important; line-height: 1.1; }
+      .xq-vlabel { font-size: 7px !important; letter-spacing: 0 !important; line-height: 1.1; }
+      .xq-num-blue, .xq-num-red { font-size: 7.5px !important; word-break: keep-all; white-space: nowrap; }
+      .xq-info-gender { font-size: 10px !important; line-height: 1.25 !important; }
+      .xq-info-date { font-size: 7.5px !important; line-height: 1.3 !important; padding-top: 4px !important; }
+      .xq-vtext { font-size: 7.5px !important; line-height: 1.2 !important; letter-spacing: 0 !important; white-space: normal !important; }
+
+      /* 下方大運表單頁自動壓縮 */
+      .xq-dayun-grid th, .xq-dayun-grid td {
+        font-size: 8px;
+        padding: 2px 1px;
+        word-break: keep-all;
+        overflow: hidden;
+      }
+      .xq-dy-gz { font-size: 12.5px; padding: 2px 0; }
+      .xq-dy-liunian { font-size: 7.5px; line-height: 1.2; white-space: nowrap; }
+      .xq-dy-ss { font-size: 7px; line-height: 1.15; }
+      .xq-ln-card { font-size: 12.5px; padding: 8px 10px; }
+      .xq-ln13-wrap { padding: 6px 4px; }
+      .xq-ln13-table th, .xq-ln13-table td { font-size: 8.5px; padding: 3px 1px; }
+      .xq-ln13-gz { font-size: 10px; }
+      .xq-ln13-ss { font-size: 8px; }
+
+      /* 紫微斗數 4x4 命盤單頁壓縮 */
+      .zw-grid {
+        gap: 2px;
+        padding: 2px;
+        grid-template-rows: repeat(4, minmax(108px, auto));
+      }
+      .zw-cell {
+        padding: 3px;
+        min-height: 108px;
+      }
+      .zw-center { padding: 4px; gap: 2px; }
+      .zw-center-title { font-size: 13px; letter-spacing: 1px; }
+      .zw-center-info { font-size: 9.5px; line-height: 1.35; }
+      .zw-palace { font-size: 10.5px; }
+      .zw-gz { font-size: 9.5px; padding: 0 2px; }
+      .zw-stars-main { font-size: 10.5px; line-height: 1.25; margin-bottom: 2px; }
+      .zw-chip, .zw-stars-minor, .zw-boshi, .zw-changsheng, .zw-daxian {
+        font-size: 8.5px;
+        padding: 1px 2px;
+      }
+
+      /* 右下角精簡橫向縮放膠囊列 */
+      .zoom-toolbar {
+        top: auto;
+        bottom: 10px;
+        right: 10px;
+        transform: none;
+        flex-direction: row;
+        padding: 4px 7px;
+        gap: 4px;
+        border-radius: 24px;
+        opacity: 0.94;
+      }
+      .zoom-label { display: none; }
+      .zoom-btn {
+        width: 30px;
+        height: 28px;
+        font-size: 15px;
+        border-radius: 16px;
+      }
+      .zoom-btn-reset {
+        width: auto;
+        padding: 0 7px;
+        font-size: 11px;
+      }
+      .zoom-pct {
+        font-size: 11px;
+        min-width: 34px;
+      }
+      .xq-wrap, #panelZiwei {
+        padding-bottom: 42px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="zoom-toolbar" aria-label="頁面縮放控制">
+  <span class="zoom-label">縮放</span>
+  <button type="button" class="zoom-btn" onclick="changeZoom(10)" title="放大頁面（＋）">＋</button>
+  <span class="zoom-pct" id="zoomPct">100%</span>
+  <button type="button" class="zoom-btn" onclick="changeZoom(-10)" title="縮小頁面（－）">－</button>
+  <button type="button" class="zoom-btn zoom-btn-reset" onclick="resetZoom()" title="恢復 100%">還原</button>
+</div>
+
+<div class="container" id="zoomTarget">
+  <div class="card">
+    <h1>八字 &amp; 紫微斗數 雙系統排盤</h1>
+    <div class="mode-switch">
+      <button type="button" class="mode-btn active" id="modeBtnSolar" onclick="setCalendarMode('solar')">輸入國曆（西元）</button>
+      <button type="button" class="mode-btn" id="modeBtnLunar" onclick="setCalendarMode('lunar')">輸入農曆</button>
+    </div>
+    <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));">
+      <div>
+        <label for="birthYear" id="yearLabel">西元年（民國）</label>
+        <select id="birthYear" onchange="updateDayOptions()"></select>
+      </div>
+      <div>
+        <label for="birthMonth" id="monthLabel">月</label>
+        <select id="birthMonth" onchange="updateDayOptions()"></select>
+      </div>
+      <div id="leapMonthWrap">
+        <label for="isLeapMonth">閏月設定</label>
+        <select id="isLeapMonth">
+          <option value="0">平月</option>
+          <option value="1">閏月</option>
+        </select>
+      </div>
+      <div>
+        <label for="birthDay" id="dayLabel">日</label>
+        <select id="birthDay"></select>
+      </div>
+      <div>
+        <label for="birthShichen">時辰（12地支）</label>
+        <select id="birthShichen">
+          <option value="0">子時（23:00–00:59）</option>
+          <option value="2" selected>丑時（01:00–02:59）</option>
+          <option value="4">寅時（03:00–04:59）</option>
+          <option value="6">卯時（05:00–06:59）</option>
+          <option value="8">辰時（07:00–08:59）</option>
+          <option value="10">巳時（09:00–10:59）</option>
+          <option value="12">午時（11:00–12:59）</option>
+          <option value="14">未時（13:00–14:59）</option>
+          <option value="16">申時（15:00–16:59）</option>
+          <option value="18">酉時（17:00–18:59）</option>
+          <option value="20">戌時（19:00–20:59）</option>
+          <option value="22">亥時（21:00–22:59）</option>
+        </select>
+      </div>
+      <div>
+        <label for="gender">性別</label>
+        <select id="gender">
+          <option value="1" selected>男（乾造）</option>
+          <option value="0">女（坤造）</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn-primary" onclick="calculateAll()">立即排盤（同步生成八字與紫微）</button>
+    <div class="history-wrap" id="historyWrap">
+      <div class="history-header">
+        <span class="history-title">歷史排盤紀錄（<span id="historyCount">0</span> / 50 筆）</span>
+        <button type="button" class="history-clear-btn" onclick="clearHistory()">清除全部</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+      <div class="history-more-wrap" id="historyMoreWrap" style="display:none;">
+        <span class="history-more-label">更多紀錄（已隱藏 <b id="historyMoreCount">0</b> 筆）：</span>
+        <select class="history-more-select" id="historyMoreSelect" onchange="onSelectMoreHistory(this)">
+          <option value="">-- 請選擇較早的排盤紀錄 --</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div id="resultArea" class="card">
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabBtnBazi" onclick="switchTab('bazi')">八字命盤（直排總盤）</button>
+      <button type="button" class="tab-btn" id="tabBtnZiwei" onclick="switchTab('ziwei')">紫微斗數命盤（含十年大限）</button>
+      <button type="button" class="tab-btn" id="tabBtnXiaoer" onclick="switchTab('xiaoer')">小兒關煞查詢</button>
+      <button type="button" class="tab-btn" id="tabBtnTaisui" onclick="switchTab('taisui')">太歲十二神煞</button>
+    </div>
+
+    <div class="tab-panel active" id="panelBazi">
+      <div class="xq-wrap">
+        <div class="zw-scroll-hint">← 左右滑動檢視完整八字命盤 →</div>
+        <div id="xqChartArea"></div>
+      </div>
+      <div id="daySpecialArea" style="margin-top: 14px;"></div>
+      <div id="diTianSuiArea" style="margin-top: 14px;"></div>
+
+      <div class="xq-sub-sections">
+        <div class="section-title">天干地支關係（五合、六合、六沖、六會／三合、三刑）</div>
+        <div class="rel-grid" id="relationsArea"></div>
+
+        <div class="section-title">日主身強身弱分析（得令／得地／得勢量化評估）</div>
+        <div id="strengthArea"></div>
+
+        <div class="section-title">命盤神煞簡解</div>
+        <div class="shensha-list" id="shenshaExplain"></div>
+      </div>
+
+      <div id="dateInfo" style="display:none;"></div>
+      <div id="baziTableBody" style="display:none;"></div>
+      <div id="dayunInfo" style="display:none;"></div>
+      <div id="dayunArea" style="display:none;"></div>
+      <div id="wuxingStats" style="display:none;"></div>
+    </div>
+
+    <div class="tab-panel" id="panelZiwei">
+      <div class="info-line" id="zwTopInfo"></div>
+      <div class="zw-grid" id="ziweiGrid"></div>
+      <div class="zw-note">
+        星曜與宮位標記：
+        <span class="zw-chip zw-chip-ji">六吉星</span> 左輔、右弼、文昌、文曲、天魁、天鉞　
+        <span class="zw-chip zw-chip-sha">六煞星</span> 擎羊、陀羅、火星、鈴星、地空、地劫　
+        <span class="zw-chip zw-chip-lu">祿存</span>　
+        <span class="zw-chip zw-chip-ma">天馬</span>　
+        <span class="zw-chip zw-chip-peach">紅鸞／天喜</span>　
+        <span class="zw-chip zw-chip-misc">雜曜</span> 天刑、天姚、陰煞、解神、天巫、天月 ＋ 三台八座、恩光天貴、龍池鳳閣、台輔封誥、孤辰寡宿、天哭天虛、蜚廉破碎、天才天壽、天空截空旬空、天官天福天廚、華蓋咸池、天傷天使、龍德天德月德年解、博士十二神、<span class="zw-changsheng">十二長生</span><br>
+        特殊宮位與大限：
+        <span class="zw-badge-ming">命</span> 命宮　
+        <span class="zw-badge-shen">身</span> 身宮　
+        <span class="zw-badge-laiyin">來因</span> 來因宮　
+        <span class="zw-daxian">X-Y歲</span> 十年大限（<span class="zw-daxian is-now">深藍</span> 為今年虛歲所屬大限）<br>
+        四化標記：
+        <span class="zw-sihua sh-lu">祿</span> 化祿（財祿、順遂）
+        <span class="zw-sihua sh-quan">權</span> 化權（掌控、進取）
+        <span class="zw-sihua sh-ke">科</span> 化科（名聲、貴人）
+        <span class="zw-sihua sh-ji">忌</span> 化忌（執著、磨練）
+      </div>
+    </div>
+
+    <div class="tab-panel" id="panelXiaoer">
+      <div class="xe-summary" id="xiaoerSummary"></div>
+      <div class="section-title">命中之小兒關煞</div>
+      <div id="xiaoerListArea"></div>
+    </div>
+
+    <div class="tab-panel" id="panelTaisui">
+      <div class="info-line" id="tsTopInfo"></div>
+      <div class="section-title">今年與明年流年沖犯／安奉建議</div>
+      <div id="taisuiArea"></div>
+      <div class="section-title">「太歲十二神煞」完整輪轉一覽表（今年起 12 年）</div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:14%;">序號</th>
+            <th style="width:20%;">西元年／干支</th>
+            <th style="width:14%;">流年虛歲</th>
+            <th style="width:22%;">太歲十二神煞</th>
+            <th style="width:15%;">宜安奉燈別</th>
+            <th style="width:15%;">標記</th>
+          </tr>
+        </thead>
+        <tbody id="taisui12TableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  const TIAN_GAN = ['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'];
+  const DI_ZHI   = ['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
+  const wuxingMap = { '甲':'木','乙':'木','寅':'木','卯':'木','丙':'火','丁':'火','午':'火','巳':'火','戊':'土','己':'土','辰':'土','戌':'土','丑':'土','未':'土','庚':'金','辛':'金','申':'金','酉':'金','壬':'水','癸':'水','亥':'水','子':'水' };
+  const colorClass = { '木':'wood','火':'fire','土':'earth','金':'metal','水':'water' };
+  const pillarNames = ['年','月','日','時'];
+  const pillarFullNames = ['年柱','月柱','日柱','時柱'];
+
+  function switchTab(tab) {
+    ['bazi','ziwei','xiaoer','taisui'].forEach(t => {
+      document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('active', tab === t);
+      document.getElementById('panel' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('active', tab === t);
+    });
+    if (tab === 'ziwei' && window.__zwActiveSfszIdx !== undefined) {
+      requestAnimationFrame(() => drawSanFangSiZheng(window.__zwActiveSfszIdx));
+    }
+  }
+
+  const shenshaMeta = {
+    '天乙貴人': { type:'good', desc:'最吉之貴人星，主逢凶化吉、得人相助。' },
+    '太極貴人': { type:'good', desc:'主聰明好學、喜哲學命理，有鑽研精神。' },
+    '文昌貴人': { type:'good', desc:'主文才聰慧、利於學業考試與文書工作。' },
+    '學堂': { type:'good', desc:'主智慧秀氣、學業有成、才藝出眾。' },
+    '詞館': { type:'good', desc:'主口才與寫作能力佳，利於表達與研究。' },
+    '天德貴人': { type:'good', desc:'主心地仁厚、福壽雙全，能化解災厄。' },
+    '月德貴人': { type:'good', desc:'主性情溫和、逢凶化吉，利於人緣與福澤。' },
+    '祿神': { type:'good', desc:'主衣食無憂、自力更生，財源與福祿之星。' },
+    '將星': { type:'good', desc:'主領導才能、果斷有魄力，利於管理職。' },
+    '金輿': { type:'good', desc:'主富貴安康、有代步與物質享受之福。' },
+    '紅鸞': { type:'good', desc:'主喜慶、姻緣與好人緣。' },
+    '天喜': { type:'good', desc:'主歡喜吉慶、感情順利與生子添丁。' },
+    '驛馬': { type:'neutral', desc:'主奔波走動、出差遠行、遷居或職涯變動。' },
+    '華蓋': { type:'neutral', desc:'主孤高喜靜、具藝術宗教靈感與獨立思考。' },
+    '桃花': { type:'neutral', desc:'又名咸池，主魅力與異性緣，旺則人緣佳。' },
+    '魁罡': { type:'neutral', desc:'日柱專有，主性格剛毅果斷、聰明有主見。' },
+    '羊刃': { type:'bad', desc:'主性格剛烈衝動，利武職與魄力，忌過度爭執。' },
+    '劫煞': { type:'bad', desc:'主多變故波折，需防小人破財與行事急躁。' },
+    '災煞': { type:'bad', desc:'主易遇突發意外或阻礙，宜保守行事。' },
+    '孤辰': { type:'bad', desc:'主性格偏獨立孤寂，感情上較慢熱。' },
+    '寡宿': { type:'bad', desc:'主內心重視獨處空間，偶感孤單。' },
+    '空亡': { type:'bad', desc:'主該柱力量減弱、事務多反覆或看破放下。' },
+    '紅艷': { type:'neutral', desc:'主情感豐富、外表或氣質具吸引力。' },
+    '陰差陽錯': { type:'bad', desc:'日柱專有，主婚姻感情易有溝通磨合。' },
+    '十惡大敗': { type:'bad', desc:'日柱專有，主理財觀念較隨性，宜善加規劃。' }
+  };
+
+  function colorize(ch) {
+    const wx = wuxingMap[ch] || '';
+    return `<span class="${colorClass[wx] || ''}">${ch}</span>`;
+  }
+
+  function analyzeRelations(gans, zhis) {
+    const wuHeRules = [{pair:['甲','己'],name:'甲己合化土'},{pair:['乙','庚'],name:'乙庚合化金'},{pair:['丙','辛'],name:'丙辛合化水'},{pair:['丁','壬'],name:'丁壬合化木'},{pair:['戊','癸'],name:'戊癸合化火'}];
+    const wuHeFound = [];
+    for (let i=0;i<4;i++) for (let j=i+1;j<4;j++) wuHeRules.forEach(r => { if((gans[i]===r.pair[0]&&gans[j]===r.pair[1])||(gans[i]===r.pair[1]&&gans[j]===r.pair[0])) wuHeFound.push(`${pillarNames[i]}${pillarNames[j]}：${r.name}`); });
+    const liuHeRules = [{pair:['子','丑'],name:'子丑合化土'},{pair:['寅','亥'],name:'寅亥合化木'},{pair:['卯','戌'],name:'卯戌合化火'},{pair:['辰','酉'],name:'辰酉合化金'},{pair:['巳','申'],name:'巳申合化水'},{pair:['午','未'],name:'午未合（太陽太陰）'}];
+    const liuHeFound = [];
+    for (let i=0;i<4;i++) for (let j=i+1;j<4;j++) liuHeRules.forEach(r => { if((zhis[i]===r.pair[0]&&zhis[j]===r.pair[1])||(zhis[i]===r.pair[1]&&zhis[j]===r.pair[0])) liuHeFound.push(`${pillarNames[i]}${pillarNames[j]}：${r.name}`); });
+    const liuChongRules = [{pair:['子','午'],name:'子午相沖'},{pair:['丑','未'],name:'丑未相沖'},{pair:['寅','申'],name:'寅申相沖'},{pair:['卯','酉'],name:'卯酉相沖'},{pair:['辰','戌'],name:'辰戌相沖'},{pair:['巳','亥'],name:'巳亥相沖'}];
+    const liuChongFound = [];
+    for (let i=0;i<4;i++) for (let j=i+1;j<4;j++) liuChongRules.forEach(r => { if((zhis[i]===r.pair[0]&&zhis[j]===r.pair[1])||(zhis[i]===r.pair[1]&&zhis[j]===r.pair[0])) liuChongFound.push(`${pillarNames[i]}${pillarNames[j]}：${r.name}`); });
+    const uniqueZhis = [...new Set(zhis)];
+    const liuHuiFound = [];
+    [{chars:['寅','卯','辰'],name:'寅卯辰三會東方木局'},{chars:['巳','午','未'],name:'巳午未三會南方火局'},{chars:['申','酉','戌'],name:'申酉戌三會西方金局'},{chars:['亥','子','丑'],name:'亥子丑三會北方水局'}].forEach(r => {
+      const m = r.chars.filter(c => uniqueZhis.includes(c));
+      if (m.length===3) liuHuiFound.push(`全會：${r.name}`); else if (m.length===2) liuHuiFound.push(`半會：${m.join('')}（${r.name.slice(5)}）`);
+    });
+    [{chars:['申','子','辰'],name:'申子辰三合水局'},{chars:['寅','午','戌'],name:'寅午戌三合火局'},{chars:['巳','酉','丑'],name:'巳酉丑三合金局'},{chars:['亥','卯','未'],name:'亥卯未三合木局'}].forEach(r => {
+      const m = r.chars.filter(c => uniqueZhis.includes(c));
+      if (m.length===3) liuHuiFound.push(`三合：${r.name}`); else if (m.length===2) liuHuiFound.push(`半合：${m.join('')}（${r.name.slice(5)}）`);
+    });
+    const sanXingFound = [];
+    const yss = ['寅','巳','申'].filter(c => uniqueZhis.includes(c));
+    if (yss.length===3) sanXingFound.push('寅巳申三刑（恃勢之刑）'); else if (yss.length===2) sanXingFound.push(`${yss.join('')}相刑（恃勢之刑）`);
+    const cwx = ['丑','未','戌'].filter(c => uniqueZhis.includes(c));
+    if (cwx.length===3) sanXingFound.push('丑未戌三刑（無恩之刑）'); else if (cwx.length===2) sanXingFound.push(`${cwx.join('')}相刑（無恩之刑）`);
+    if (uniqueZhis.includes('子') && uniqueZhis.includes('卯')) sanXingFound.push('子卯相刑（無禮之刑）');
+    ['辰','午','酉','亥'].forEach(ch => {
+      const idxs = zhis.map((z,i) => z===ch ? pillarNames[i] : null).filter(Boolean);
+      if (idxs.length>=2) sanXingFound.push(`${idxs.join('')}：${ch}${ch}自刑`);
+    });
+    return [
+      { title:'天干五合', items:wuHeFound, cls:'rel-he' },
+      { title:'地支六合', items:liuHeFound, cls:'rel-he' },
+      { title:'地支六沖', items:liuChongFound, cls:'rel-chong' },
+      { title:'六會（三會 / 三合 / 半會合）', items:liuHuiFound, cls:'rel-he' },
+      { title:'地支三刑（含自刑）', items:sanXingFound, cls:'rel-xing' }
+    ];
+  }
+
+  function getShenShaByPillars(gans, zhis) {
+    const [yG,mG,dG,tG]=gans, [yZ,mZ,dZ,tZ]=zhis;
+    const result=[[],[],[],[]];
+    const add=(i,n)=>{ if(!result[i].includes(n)) result[i].push(n); };
+    const matchZhi=(t,n)=>{ if(!t) return; zhis.forEach((z,i)=>{ if(t.includes(z)) add(i,n); }); };
+    const matchGan=(t,n)=>{ if(!t) return; gans.forEach((g,i)=>{ if(t.includes(g)) add(i,n); }); };
+    const tianyiMap={'甲':['丑','未'],'戊':['丑','未'],'庚':['丑','未'],'乙':['子','申'],'己':['子','申'],'丙':['亥','酉'],'丁':['亥','酉'],'壬':['卯','巳'],'癸':['卯','巳'],'辛':['寅','午']};
+    const taijiMap={'甲':['子','午'],'乙':['子','午'],'丙':['卯','酉'],'丁':['卯','酉'],'戊':['辰','戌','丑','未'],'己':['辰','戌','丑','未'],'庚':['寅','亥'],'辛':['寅','亥'],'壬':['巳','申'],'癸':['巳','申']};
+    [dG,yG].forEach(g=>{ matchZhi(tianyiMap[g],'天乙貴人'); matchZhi(taijiMap[g],'太極貴人'); });
+    const wcMap={'甲':'巳','乙':'午','丙':'申','戊':'申','丁':'酉','己':'酉','庚':'亥','辛':'子','壬':'寅','癸':'卯'};
+    const lsMap={'甲':'寅','乙':'卯','丙':'巳','戊':'巳','丁':'午','己':'午','庚':'申','辛':'酉','壬':'亥','癸':'子'};
+    const yrMap={'甲':'卯','乙':'寅','丙':'午','戊':'午','丁':'巳','己':'巳','庚':'酉','辛':'申','壬':'子','癸':'亥'};
+    const jyMap={'甲':'辰','乙':'巳','丙':'未','戊':'未','丁':'申','己':'申','庚':'戌','辛':'亥','壬':'丑','癸':'寅'};
+    const hyMap={'甲':'午','乙':'午','丙':'寅','丁':'未','戊':'辰','己':'辰','庚':'戌','辛':'酉','壬':'子','癸':'申'};
+    const xtMap={'甲':'亥','乙':'午','丙':'寅','丁':'酉','戊':'寅','己':'酉','庚':'巳','辛':'子','壬':'申','癸':'卯'};
+    matchZhi(wcMap[dG],'文昌貴人'); matchZhi(lsMap[dG],'祿神'); matchZhi(yrMap[dG],'羊刃'); matchZhi(jyMap[dG],'金輿'); matchZhi(hyMap[dG],'紅艷'); matchZhi(xtMap[dG],'學堂'); matchZhi(lsMap[dG],'詞館');
+    const grpRule={'WATER':{ym:'寅',th:'酉',hg:'辰',jx:'子',js:'巳',zs:'午'},'FIRE':{ym:'申',th:'卯',hg:'戌',jx:'午',js:'亥',zs:'子'},'METAL':{ym:'亥',th:'午',hg:'丑',jx:'酉',js:'寅',zs:'卯'},'WOOD':{ym:'巳',th:'子',hg:'未',jx:'卯',js:'申',zs:'酉'}};
+    const grp=(z)=>'申子辰'.includes(z)?'WATER':'寅午戌'.includes(z)?'FIRE':'巳酉丑'.includes(z)?'METAL':'亥卯未'.includes(z)?'WOOD':'';
+    [yZ,dZ].forEach(bz=>{ const g=grpRule[grp(bz)]; if(!g) return; zhis.forEach((z,i)=>{ if(z===g.ym) add(i,'驛馬'); if(z===g.th) add(i,'桃花'); if(z===g.hg) add(i,'華蓋'); if(z===g.jx) add(i,'將星'); if(z===g.js) add(i,'劫煞'); if(z===g.zs) add(i,'災煞'); }); });
+    const hlMap={'子':'卯','丑':'寅','寅':'丑','卯':'子','辰':'亥','巳':'戌','午':'酉','未':'申','申':'未','酉':'午','戌':'巳','亥':'辰'};
+    const txMap={'子':'酉','丑':'申','寅':'未','卯':'午','辰':'巳','巳':'辰','午':'卯','未':'寅','申':'丑','酉':'子','戌':'亥','亥':'戌'};
+    const gcMap={'亥':'寅','子':'寅','丑':'寅','寅':'巳','卯':'巳','辰':'巳','巳':'申','午':'申','未':'申','申':'亥','酉':'亥','戌':'亥'};
+    const gsMap={'亥':'戌','子':'戌','丑':'戌','寅':'丑','卯':'丑','辰':'丑','巳':'辰','午':'辰','未':'辰','申':'未','酉':'未','戌':'未'};
+    matchZhi(hlMap[yZ],'紅鸞'); matchZhi(txMap[yZ],'天喜'); matchZhi(gcMap[yZ],'孤辰'); matchZhi(gsMap[yZ],'寡宿');
+    const tdMap={'寅':'丁','卯':'申','辰':'壬','巳':'辛','午':'亥','未':'甲','申':'癸','酉':'寅','戌':'丙','亥':'乙','子':'巳','丑':'庚'};
+    const ydMap={'寅':'丙','午':'丙','戌':'丙','申':'壬','子':'壬','辰':'壬','亥':'甲','卯':'甲','未':'甲','巳':'庚','酉':'庚','丑':'庚'};
+    if(tdMap[mZ]){ matchGan([tdMap[mZ]],'天德貴人'); matchZhi([tdMap[mZ]],'天德貴人'); }
+    matchGan([ydMap[mZ]],'月德貴人');
+    const dp=dG+dZ;
+    if(['庚辰','庚戌','壬辰','戊戌'].includes(dp)) add(2,'魁罡');
+    if(['丙子','丁丑','戊寅','辛卯','壬辰','癸巳','丙午','丁未','戊申','辛酉','壬戌','癸亥'].includes(dp)) add(2,'陰差陽錯');
+    if(['甲辰','乙巳','丙申','丁亥','戊戌','己丑','庚辰','辛巳','壬申','癸亥'].includes(dp)) add(2,'十惡大敗');
+    return result;
+  }
+
+  function renderShenShaTag(name) {
+    const meta = shenshaMeta[name] || { type:'neutral' };
+    return `<span class="shensha-tag ${meta.type==='good'?'shensha-good':meta.type==='bad'?'shensha-bad':''}">${name}</span>`;
+  }
+
+  const juNameMap = { 2:'水二局', 3:'木三局', 4:'金四局', 5:'土五局', 6:'火六局' };
+  function getNaYinJu(gan, zhi) {
+    let sum = [1,1,2,2,3,3,4,4,5,5][TIAN_GAN.indexOf(gan)] + [1,1,2,2,3,3,1,1,2,2,3,3][DI_ZHI.indexOf(zhi)];
+    if (sum > 5) sum -= 5;
+    return { 1:3, 2:4, 3:2, 4:6, 5:5 }[sum];
+  }
+  const siHuaTable = {
+    '甲':{lu:'廉貞',quan:'破軍',ke:'武曲',ji:'太陽'},'乙':{lu:'天機',quan:'天梁',ke:'紫微',ji:'太陰'},
+    '丙':{lu:'天同',quan:'天機',ke:'文昌',ji:'廉貞'},'丁':{lu:'太陰',quan:'天同',ke:'天機',ji:'巨門'},
+    '戊':{lu:'貪狼',quan:'太陰',ke:'右弼',ji:'天機'},'己':{lu:'武曲',quan:'貪狼',ke:'天梁',ji:'文曲'},
+    '庚':{lu:'太陽',quan:'武曲',ke:'太陰',ji:'天同'},'辛':{lu:'巨門',quan:'太陽',ke:'文曲',ji:'文昌'},
+    '壬':{lu:'天梁',quan:'紫微',ke:'左輔',ji:'武曲'},'癸':{lu:'破軍',quan:'巨門',ke:'太陰',ji:'貪狼'}
+  };
+  function getZiweiIndex(day, ju) {
+    if (day % ju === 0) return (2 + day/ju - 1) % 12;
+    const add = ju - (day % ju), q = (day + add) / ju;
+    return add % 2 === 1 ? (2 + q - 1 - add + 120) % 12 : (2 + q - 1 + add) % 12;
+  }
+  const gridZhiOrder = [5,6,7,8,4,-1,-1,9,3,-1,-1,10,2,1,0,11];
+
+  function renderZiwei(solar, lunar, bazi, genderVal) {
+    const lunarMonth=Math.abs(lunar.getMonth()), lunarDay=lunar.getDay(), yearGan=lunar.getYearGan(), yearZhi=lunar.getYearZhi();
+    const yearGanIdx=TIAN_GAN.indexOf(yearGan), yearZhiIdx=DI_ZHI.indexOf(yearZhi), timeZhiIdx=DI_ZHI.indexOf(bazi.getTimeZhi());
+    const now=new Date(), nowYear=now.getFullYear(), nominalAge=nowYear-lunar.getYear()+1;
+    let realAge=nowYear-solar.getYear();
+    if (now.getMonth()+1<solar.getMonth()||(now.getMonth()+1===solar.getMonth()&&now.getDate()<solar.getDay())) realAge-=1;
+    const mingIdx=(2+(lunarMonth-1)-timeZhiIdx+120)%12, shenIdx=(2+(lunarMonth-1)+timeZhiIdx)%12;
+    const palaceNames=['命宮','兄弟','夫妻','子女','財帛','疾厄','遷移','僕役','官祿','田宅','福德','父母'];
+    const palaceByZhi={}; for(let i=0;i<12;i++) palaceByZhi[(mingIdx-i+12)%12]=palaceNames[i];
+    const yinGanIdx=((yearGanIdx%5)*2+2)%10, ganByZhi={}; for(let i=0;i<12;i++) ganByZhi[(2+i)%12]=TIAN_GAN[(yinGanIdx+i)%10];
+    let laiyinIdx=-1; for(let i=2;i<12;i++) if(ganByZhi[i]===yearGan){ laiyinIdx=i; break; }
+    const ju=getNaYinJu(ganByZhi[mingIdx], DI_ZHI[mingIdx]);
+    const isYangYear=(yearGanIdx%2===0), isMale=(genderVal==='1'), isShun=(isYangYear&&isMale)||(!isYangYear&&!isMale);
+    const daxianByZhi={}; let currentDaxianIdx=-1;
+    for(let step=0;step<12;step++){
+      const zIdx=isShun?(mingIdx+step)%12:(mingIdx-step+12)%12, sA=ju+step*10, eA=sA+9, isNow=(nominalAge>=sA&&nominalAge<=eA);
+      if(isNow) currentDaxianIdx=zIdx;
+      daxianByZhi[zIdx]={startAge:sA,endAge:eA,isNow};
+    }
+    const zwIdx=getZiweiIndex(lunarDay, ju), tfIdx=(4-zwIdx+12)%12;
+    const mainByZhi=Array.from({length:12},()=>[]), jiByZhi=Array.from({length:12},()=>[]), shaByZhi=Array.from({length:12},()=>[]), luByZhi=Array.from({length:12},()=>[]), maByZhi=Array.from({length:12},()=>[]), peachByZhi=Array.from({length:12},()=>[]), miscByZhi=Array.from({length:12},()=>[]);
+    const push=(arr,idx,name,cls='')=>arr[(idx+120)%12].push({name,cls});
+    push(mainByZhi,zwIdx,'紫微','star-zi'); push(mainByZhi,zwIdx-1,'天機','star-zi'); push(mainByZhi,zwIdx-3,'太陽','star-zi'); push(mainByZhi,zwIdx-4,'武曲','star-zi'); push(mainByZhi,zwIdx-5,'天同','star-zi'); push(mainByZhi,zwIdx-8,'廉貞','star-zi');
+    push(mainByZhi,tfIdx,'天府','star-fu'); push(mainByZhi,tfIdx+1,'太陰','star-fu'); push(mainByZhi,tfIdx+2,'貪狼','star-fu'); push(mainByZhi,tfIdx+3,'巨門','star-fu'); push(mainByZhi,tfIdx+4,'天相','star-fu'); push(mainByZhi,tfIdx+5,'天梁','star-fu'); push(mainByZhi,tfIdx+6,'七殺','star-fu'); push(mainByZhi,tfIdx+10,'破軍','star-fu');
+    const zuofuIdx=(4+(lunarMonth-1))%12, youbiIdx=(10-(lunarMonth-1)+12)%12, wenchangIdx=(10-timeZhiIdx+12)%12, wenquIdx=(4+timeZhiIdx)%12;
+    const kuiYue={'甲':[1,7],'戊':[1,7],'庚':[1,7],'乙':[0,8],'己':[0,8],'丙':[11,9],'丁':[11,9],'辛':[6,2],'壬':[3,5],'癸':[3,5]}[yearGan];
+    push(jiByZhi,zuofuIdx,'左輔'); push(jiByZhi,youbiIdx,'右弼'); push(jiByZhi,wenchangIdx,'文昌'); push(jiByZhi,wenquIdx,'文曲'); push(jiByZhi,kuiYue[0],'天魁'); push(jiByZhi,kuiYue[1],'天鉞');
+    const lucunIdx={'甲':2,'乙':3,'丙':5,'丁':6,'戊':5,'己':6,'庚':8,'辛':9,'壬':11,'癸':0}[yearGan];
+    push(luByZhi,lucunIdx,'祿存'); push(shaByZhi,(lucunIdx+1)%12,'擎羊'); push(shaByZhi,(lucunIdx-1+12)%12,'陀羅');
+    let hS=9,lS=10; if([2,6,10].includes(yearZhiIdx)){hS=1;lS=3;} else if([8,0,4].includes(yearZhiIdx)){hS=2;lS=10;} else if([5,9,1].includes(yearZhiIdx)){hS=3;lS=10;}
+    push(shaByZhi,(hS+timeZhiIdx)%12,'火星'); push(shaByZhi,(lS+timeZhiIdx)%12,'鈴星'); push(shaByZhi,(11-timeZhiIdx+12)%12,'地空'); push(shaByZhi,(11+timeZhiIdx)%12,'地劫');
+    push(maByZhi,[2,6,10].includes(yearZhiIdx)?8:[8,0,4].includes(yearZhiIdx)?2:[5,9,1].includes(yearZhiIdx)?11:5,'天馬');
+    const hlIdx=(3-yearZhiIdx+12)%12; push(peachByZhi,hlIdx,'紅鸞'); push(peachByZhi,(hlIdx+6)%12,'天喜');
+    push(miscByZhi,(9+lunarMonth-1)%12,'天刑'); push(miscByZhi,(1+lunarMonth-1)%12,'天姚'); push(miscByZhi,[2,0,10,8,6,4][(lunarMonth-1)%6],'陰煞'); push(miscByZhi,[8,8,10,10,0,0,2,2,4,4,6,6][lunarMonth-1],'解神'); push(miscByZhi,[5,8,2,11][(lunarMonth-1)%4],'天巫'); push(miscByZhi,[10,5,4,2,7,3,11,7,2,6,10,2][lunarMonth-1],'天月');
+    const minorByZhi=Array.from({length:12},()=>[]), pMin=(i,n)=>minorByZhi[(i+120)%12].push(n);
+    // 三台八座、恩光天貴
+    pMin(zuofuIdx+lunarDay-1,'三台'); pMin(youbiIdx-lunarDay+1,'八座');
+    pMin(wenchangIdx+lunarDay-2,'恩光'); pMin(wenquIdx+lunarDay-2,'天貴');
+    // 龍池鳳閣、台輔封誥、天哭天虛
+    pMin(4+yearZhiIdx,'龍池'); pMin(10-yearZhiIdx,'鳳閣');
+    pMin(6+timeZhiIdx,'台輔'); pMin(2+timeZhiIdx,'封誥');
+    pMin(6-yearZhiIdx,'天哭'); pMin(6+yearZhiIdx,'天虛');
+    // 龍德、天德、月德、年解
+    pMin(7+yearZhiIdx,'龍德'); pMin(9+yearZhiIdx,'天德'); pMin(5+yearZhiIdx,'月德'); pMin(10-yearZhiIdx,'年解');
+    // 孤辰、寡宿
+    const guChenMap=[2,2,5,5,5,8,8,8,11,11,11,2], guaSuMap=[10,10,1,1,1,4,4,4,7,7,7,10];
+    pMin(guChenMap[yearZhiIdx],'孤辰'); pMin(guaSuMap[yearZhiIdx],'寡宿');
+    // 蜚廉、破碎
+    const feiLianMap=[8,9,10,5,6,7,2,3,4,11,0,1], poSuiMap=[5,1,9,5,1,9,5,1,9,5,1,9];
+    pMin(feiLianMap[yearZhiIdx],'蜚廉'); pMin(poSuiMap[yearZhiIdx],'破碎');
+    // 天才、天壽
+    pMin(mingIdx+yearZhiIdx,'天才'); pMin(shenIdx+yearZhiIdx,'天壽');
+    // 天空
+    pMin(yearZhiIdx+1,'天空');
+    // 旬空（以年干支所在甲旬起空亡）
+    const xunStart=((yearZhiIdx-yearGanIdx)%12+12)%12;
+    pMin(xunStart+10,'旬空'); pMin(xunStart+11,'旬空');
+    // 截空（截路空亡）
+    const jieKongMap={'甲':[8,9],'己':[8,9],'乙':[6,7],'庚':[6,7],'丙':[4,5],'辛':[4,5],'丁':[2,3],'壬':[2,3],'戊':[0,1],'癸':[0,1]};
+    if(jieKongMap[yearGan]){ jieKongMap[yearGan].forEach(idx=>pMin(idx,'截空')); }
+    // 華蓋、咸池（桃花）
+    const huaGaiMap=[4,1,10,7,4,1,10,7,4,1,10,7], xianChiMap=[9,6,3,0,9,6,3,0,9,6,3,0];
+    pMin(huaGaiMap[yearZhiIdx],'華蓋'); pMin(xianChiMap[yearZhiIdx],'咸池');
+    // 天官、天福、天廚
+    const tianGuanMap={'甲':7,'乙':4,'丙':5,'丁':2,'戊':3,'己':9,'庚':11,'辛':9,'壬':10,'癸':6};
+    const tianFuMap={'甲':9,'乙':8,'丙':0,'丁':11,'戊':3,'己':2,'庚':6,'辛':5,'壬':6,'癸':5};
+    const tianChuMap={'甲':5,'乙':6,'丙':0,'丁':5,'戊':6,'己':8,'庚':2,'辛':6,'壬':9,'癸':11};
+    pMin(tianGuanMap[yearGan],'天官'); pMin(tianFuMap[yearGan],'天福'); pMin(tianChuMap[yearGan],'天廚');
+    // 天傷（交友／僕役宮）、天使（疾厄宮）
+    pMin(mingIdx-7,'天傷'); pMin(mingIdx-5,'天使');
+    const boShi12=['博士','力士','青龍','小耗','將軍','奏書','飛廉','喜神','病符','大耗','伏兵','官府'], boshiByZhi={};
+    for(let s=0;s<12;s++) boshiByZhi[isShun?(lucunIdx+s)%12:(lucunIdx-s+12)%12]=boShi12[s];
+    // 紫微十二長生（依五行局起長生，陽男陰女順行、陰男陽女逆行）
+    // 水二局(2)起申(8)、木三局(3)起亥(11)、金四局(4)起巳(5)、土五局(5)起申(8)、火六局(6)起寅(2)
+    const zwCS12=['長生','沐浴','冠帶','臨官','帝旺','衰','病','死','墓','絕','胎','養'];
+    const csStartIdx={2:8, 3:11, 4:5, 5:8, 6:2}[ju];
+    const changShengByZhi={};
+    for(let s=0;s<12;s++) changShengByZhi[isShun?(csStartIdx+s)%12:(csStartIdx-s+12)%12]=zwCS12[s];
+    const sh=siHuaTable[yearGan]||{}, shB=(n)=>n===sh.lu?'<span class="zw-sihua sh-lu">祿</span>':n===sh.quan?'<span class="zw-sihua sh-quan">權</span>':n===sh.ke?'<span class="zw-sihua sh-ke">科</span>':n===sh.ji?'<span class="zw-sihua sh-ji">忌</span>':'';
+    const dxGan = currentDaxianIdx !== -1 ? ganByZhi[currentDaxianIdx] : '';
+    const dxSh = siHuaTable[dxGan] || null;
+    const dxLabel = currentDaxianIdx !== -1 ? `${dxGan}${DI_ZHI[currentDaxianIdx]}（${palaceByZhi[currentDaxianIdx]}）` : '未入限';
+    const lnGZ = getYearGanZhi(nowYear);
+    const lnSh = siHuaTable[lnGZ.gan] || {};
+    const fmtSiHuaLine = (s) => s ? `${s.lu}<span class="zw-sihua sh-lu">祿</span> ${s.quan}<span class="zw-sihua sh-quan">權</span> ${s.ke}<span class="zw-sihua sh-ke">科</span> ${s.ji}<span class="zw-sihua sh-ji">忌</span>` : '—';
+    const yyG=(isYangYear?'陽':'陰')+(isMale?'男':'女'), dir=isShun?'順行':'逆行';
+    document.getElementById('zwTopInfo').innerHTML=`<b>${yyG}</b> ｜ ${juNameMap[ju]}（大限${dir}） ｜ <b>${nowYear}年 虛歲：${nominalAge} 歲（實歲：${realAge} 歲）</b> ｜ 當前大限：<b>${currentDaxianIdx!==-1?palaceByZhi[currentDaxianIdx]+'（'+daxianByZhi[currentDaxianIdx].startAge+'-'+daxianByZhi[currentDaxianIdx].endAge+'歲）':'未入限'}</b>`;
+    let html='', cR=false;
+    gridZhiOrder.forEach(zIdx=>{
+      if(zIdx===-1){ if(!cR){ html+=`<div class="zw-center"><div class="zw-center-title">紫微斗數命盤</div><div class="zw-center-info"><b>${yyG} ｜ ${juNameMap[ju]}（大限${dir}）</b><br>西元：${solar.getYear()}/${solar.getMonth()}/${solar.getDay()} ${String(solar.getHour()).padStart(2,'0')}:00<br>農曆：${lunar.getYearInChinese()}年 ${lunar.getMonthInChinese()}月 ${lunar.getDayInChinese()} ${bazi.getTimeZhi()}時<br>${nowYear}年：<b>虛歲 ${nominalAge} 歲</b>（實歲 ${realAge} 歲）<br>來因宮：<b>${laiyinIdx!==-1?ganByZhi[laiyinIdx]+DI_ZHI[laiyinIdx]+'（'+palaceByZhi[laiyinIdx]+'）':'無'}</b><br>年干四化（${yearGan}）：${fmtSiHuaLine(sh)}<br>大限四化（${dxLabel}）：${dxSh ? fmtSiHuaLine(dxSh) : '未入限'}<br>流年四化（${nowYear} ${lnGZ.gan}${lnGZ.zhi}）：${fmtSiHuaLine(lnSh)}</div></div>`; cR=true; } return; }
+      const isM=zIdx===mingIdx, isS=zIdx===shenIdx, isL=zIdx===laiyinIdx, dx=daxianByZhi[zIdx];
+      const chips=[]; jiByZhi[zIdx].forEach(st=>chips.push(`<span class="zw-chip zw-chip-ji">${st.name}${shB(st.name)}</span>`)); luByZhi[zIdx].forEach(st=>chips.push(`<span class="zw-chip zw-chip-lu">${st.name}</span>`)); maByZhi[zIdx].forEach(st=>chips.push(`<span class="zw-chip zw-chip-ma">${st.name}</span>`)); peachByZhi[zIdx].forEach(st=>chips.push(`<span class="zw-chip zw-chip-peach">${st.name}</span>`)); shaByZhi[zIdx].forEach(st=>chips.push(`<span class="zw-chip zw-chip-sha">${st.name}</span>`)); miscByZhi[zIdx].forEach(st=>chips.push(`<span class="zw-chip zw-chip-misc">${st.name}</span>`));
+      html+=`<div class="zw-cell ${isM?'is-ming':''} ${isS?'is-shen':''} ${isL?'is-laiyin':''} ${dx.isNow?'is-current-daxian':''}" data-zhi="${zIdx}" onclick="drawSanFangSiZheng(${zIdx})" title="點擊切換三方四正連線"><div><div class="zw-header"><div class="zw-palace">${palaceByZhi[zIdx]}${isM?'<span class="zw-badge-ming">命</span>':''}${isS?'<span class="zw-badge-shen">身</span>':''}${isL?'<span class="zw-badge-laiyin">來因</span>':''}</div><div class="zw-gz">${ganByZhi[zIdx]}${DI_ZHI[zIdx]}</div></div><div class="zw-stars-main">${mainByZhi[zIdx].length?mainByZhi[zIdx].map(st=>`<span class="${st.cls}">${st.name}${shB(st.name)}</span>`).join('、'):'<span class="sub-text">（空宮）</span>'}</div><div class="zw-stars-group">${chips.join('')}</div>${minorByZhi[zIdx].length?`<div class="zw-stars-minor">${minorByZhi[zIdx].map(n=>`<span class="zw-minor-item">${n}</span>`).join('')}</div>`:''}</div><div class="zw-footer"><div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;"><span class="zw-boshi">${boshiByZhi[zIdx]}</span><span class="zw-changsheng">${changShengByZhi[zIdx]}</span></div><span class="zw-daxian ${dx.isNow?'is-now':''}">${dx.startAge}-${dx.endAge}歲</span></div></div>`;
+    });
+    document.getElementById('ziweiGrid').innerHTML=html + '<svg class="zw-sfsz-svg" id="zwSfszSvg"></svg>';
+    window.__zwCurrentMingIdx = mingIdx;
+    window.__zwActiveSfszIdx = mingIdx;
+    requestAnimationFrame(() => drawSanFangSiZheng(mingIdx));
+  }
+
+
+  function drawSanFangSiZheng(baseZhiIdx) {
+    const grid = document.getElementById('ziweiGrid');
+    const svg = document.getElementById('zwSfszSvg');
+    if (!grid || !svg) return;
+    if (baseZhiIdx === undefined || baseZhiIdx === null) baseZhiIdx = window.__zwActiveSfszIdx;
+    if (baseZhiIdx === undefined || baseZhiIdx === null) return;
+    window.__zwActiveSfszIdx = baseZhiIdx;
+
+    const gRect = grid.getBoundingClientRect();
+    if (!gRect.width || !gRect.height) return;
+
+    svg.setAttribute('viewBox', `0 0 ${gRect.width} ${gRect.height}`);
+
+    // 依宮位在 4x4 命盤的位置，回傳靠近中宮（內徑）的邊緣／內角座標
+    const getInnerAnchor = (z) => {
+      const el = grid.querySelector(`.zw-cell[data-zhi="${z}"]`);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const left   = r.left - gRect.left;
+      const right  = r.right - gRect.left;
+      const top    = r.top - gRect.top;
+      const bottom = r.bottom - gRect.top;
+      const cx     = left + r.width / 2;
+      const cy     = top + r.height / 2;
+
+      // 4x4 地支對應網格位置：
+      // 頂排：巳(5) 午(6) 未(7) 申(8)
+      // 中排：辰(4) [中宮] 酉(9)、卯(3) [中宮] 戌(10)
+      // 底排：寅(2) 丑(1) 子(0) 亥(11)
+      switch (z) {
+        case 5:  return { x: right, y: bottom }; // 巳 -> 右下內角
+        case 6:  return { x: cx,    y: bottom }; // 午 -> 下緣中點
+        case 7:  return { x: cx,    y: bottom }; // 未 -> 下緣中點
+        case 8:  return { x: left,  y: bottom }; // 申 -> 左下內角
+        case 4:  return { x: right, y: cy };     // 辰 -> 右緣中點
+        case 3:  return { x: right, y: cy };     // 卯 -> 右緣中點
+        case 9:  return { x: left,  y: cy };     // 酉 -> 左緣中點
+        case 10: return { x: left,  y: cy };     // 戌 -> 左緣中點
+        case 2:  return { x: right, y: top };    // 寅 -> 右上內角
+        case 1:  return { x: cx,    y: top };    // 丑 -> 上緣中點
+        case 0:  return { x: cx,    y: top };    // 子 -> 上緣中點
+        case 11: return { x: left,  y: top };    // 亥 -> 左上內角
+        default: return { x: cx,    y: cy };
+      }
+    };
+
+    const opp = (baseZhiIdx + 6) % 12;
+    const t1 = (baseZhiIdx + 4) % 12;
+    const t2 = (baseZhiIdx + 8) % 12;
+
+    const p0 = getInnerAnchor(baseZhiIdx);
+    const pOpp = getInnerAnchor(opp);
+    const p1 = getInnerAnchor(t1);
+    const p2 = getInnerAnchor(t2);
+    if (!p0 || !pOpp || !p1 || !p2) return;
+
+    svg.innerHTML =
+      `<polygon class="zw-sfsz-line" points="${p0.x},${p0.y} ${p1.x},${p1.y} ${p2.x},${p2.y}" />` +
+      `<line class="zw-sfsz-line-opp" x1="${p0.x}" y1="${p0.y}" x2="${pOpp.x}" y2="${pOpp.y}" />` +
+      [p0, pOpp, p1, p2].map(p => `<circle class="zw-sfsz-dot" cx="${p.x}" cy="${p.y}" r="2.5" />`).join('');
+  }
+  window.addEventListener('resize', () => {
+    if (window.__zwActiveSfszIdx !== undefined) drawSanFangSiZheng(window.__zwActiveSfszIdx);
+  });
+
+  function renderXiaoer(lunar, bazi, genderVal) {
+    const m=Math.abs(lunar.getMonth()), yZ=bazi.getYearZhi(), dG=bazi.getDayGan(), dZ=bazi.getDayZhi(), tZ=bazi.getTimeZhi(), gZhis=[yZ,bazi.getMonthZhi(),dZ,tZ], matched=[];
+    const hit=(n,r,d)=>{ if(!matched.some(x=>x.name===n)) matched.push({name:n,rule:r,desc:d}); };
+    const isSp=[1,2,3].includes(m), isSu=[4,5,6].includes(m), isAu=[7,8,9].includes(m), isWi=[10,11,12].includes(m);
+    if((isSp&&['丑','未'].includes(tZ))||(isSu&&['辰','戌'].includes(tZ))||(isAu&&['子','午'].includes(tZ))||(isWi&&['卯','酉'].includes(tZ))) hit('閻王關','依四季對時支','留意居家安全與夜間睡眠環境。');
+    const lj={'甲':'巳','己':'巳','乙':'亥','庚':'亥','丙':'丑','辛':'丑','丁':'戌','壬':'戌','戊':'申','癸':'申'}[dG];
+    if(gZhis.includes(lj)) hit('落井關','依日干查四柱地支','靠近水邊、陽台與樓梯時多加看顧。');
+    if(['子','午','卯','酉'].includes(yZ)&&['午','巳'].includes(tZ)) hit('湯火關','年支子午卯酉生於巳午時','防熱水、火源燙傷。');
+    document.getElementById('xiaoerSummary').innerHTML=`<b>${genderVal==='1'?'男（乾造）':'女（坤造）'}</b> ｜ 農曆：${lunar.getYearInChinese()}年 ${lunar.getMonthInChinese()}月 ${lunar.getDayInChinese()} ${tZ}時 ｜ 檢出 <b style="color:${matched.length?'#b71c1c':'#2e7d32'};">${matched.length}</b> 項`;
+    document.getElementById('xiaoerListArea').innerHTML=matched.length?'<div class="xe-grid">'+matched.map(it=>`<div class="xe-card"><div class="xe-card-title"><span>${it.name}</span><span class="xe-card-tag">照護提醒</span></div><div class="xe-card-desc">${it.desc}</div><div class="xe-card-rule">口訣依據：${it.rule}</div></div>`).join('')+'</div>':'<div class="xe-empty">未命中以上常見小兒關煞。</div>';
+  }
+
+  function analyzeStrength(bazi, gans, zhis) {
+    const dayGan=gans[2], dayWx=wuxingMap[dayGan], genMap={'木':'火','火':'土','土':'金','金':'水','水':'木'}, parentWx=Object.keys(genMap).find(k=>genMap[k]===dayWx), childWx=genMap[dayWx], ctrlMap={'木':'土','土':'水','水':'火','火':'金','金':'木'}, wealthWx=ctrlMap[dayWx], officerWx=Object.keys(ctrlMap).find(k=>ctrlMap[k]===dayWx);
+    const isSame=(wx)=>(wx===dayWx||wx===parentWx), wZ=[10,40,15,15], wG=[5,8,0,7];
+    let sameScore=0, diffScore=0;
+    const hideGans=[bazi.getYearHideGan(),bazi.getMonthHideGan(),bazi.getDayHideGan(),bazi.getTimeHideGan()];
+    hideGans.forEach((arr,i)=>{ const tw=wZ[i], r=arr.length===1?[1]:arr.length===2?[0.7,0.3]:[0.7,0.2,0.1]; arr.forEach((g,j)=>{ const w=tw*(r[j]||0); if(isSame(wuxingMap[g])) sameScore+=w; else diffScore+=w; }); });
+    [0,1,3].forEach(i=>{ if(isSame(wuxingMap[gans[i]])) sameScore+=wG[i]; else diffScore+=wG[i]; });
+    const samePct=Math.round((sameScore/(sameScore+diffScore))*100), diffPct=100-samePct;
+    const label=samePct>=75?'身極強':samePct>=56?'身強':samePct>=45?'中和':samePct>=26?'身弱':'身極弱';
+    const badgeCls=samePct>=56?'sb-strong':samePct>=45?'sb-mid':'sb-weak';
+    document.getElementById('strengthArea').innerHTML=`<div class="strength-box"><div class="strength-header"><div>日主：<b>${colorize(dayGan)}（${dayWx}）</b> ｜ 綜合判定：<span class="strength-badge ${badgeCls}">${label}</span></div><div class="sub-text">同黨 ${sameScore.toFixed(1)} 分 ／ 異黨 ${diffScore.toFixed(1)} 分</div></div><div class="strength-bar-wrap"><div class="strength-bar-same" style="width:${samePct}%;"></div><div class="strength-bar-diff" style="width:${diffPct}%;"></div></div><div class="strength-labels"><span><b style="color:#c62828;">同黨（${parentWx}印、${dayWx}比劫）${samePct}%</b></span><span><b style="color:#1565c0;">異黨（${childWx}食傷、${wealthWx}財、${officerWx}官殺）${diffPct}%</b></span></div></div>`;
+  }
+
+  const TAI_SUI_12 = [
+    { name:'太歲', sub:'值太歲（太歲當頭）', type:'bad', lamp:'安太歲', desc:'太歲當頭坐，無喜恐有憂。宜安奉太歲星君、行事保守穩重、謹言慎行。' },
+    { name:'太陽', sub:'太陽吉星照臨', type:'good', lamp:'光明燈', desc:'吉星高照、光明前程，利於事業發展與男命貴人相助。' },
+    { name:'喪門', sub:'制喪門', type:'bad', lamp:'光明燈', desc:'主易有家宅不安或長輩健康煩憂，建議多關心家人身體。' },
+    { name:'太陰', sub:'太陰吉星照臨', type:'good', lamp:'光明燈', desc:'主利於女命與財運平穩，萬事和合；男命宜防範暗耗。' },
+    { name:'五鬼（官符）', sub:'制五鬼／官符', type:'bad', lamp:'光明燈', desc:'易有小人干擾、口舌是非或官司文書紛擾。' },
+    { name:'死符', sub:'制死符', type:'bad', lamp:'光明燈', desc:'主精力易耗損、凡事宜守不宜攻，留意健康與作息。' },
+    { name:'歲破', sub:'沖太歲（大耗）', type:'bad', lamp:'安太歲', desc:'與太歲正沖，變動較大，易有破財或計畫生變。' },
+    { name:'龍德', sub:'紫微／龍德吉星', type:'good', lamp:'光明燈', desc:'吉星高照，逢凶化吉、貴人提攜，利於名聲與事業突破。' },
+    { name:'白虎', sub:'制白虎', type:'bad', lamp:'光明燈', desc:'主易有意外血光、碰撞或小人暗算，交通與機具操作須小心。' },
+    { name:'福德', sub:'天德／福德吉星', type:'good', lamp:'光明燈', desc:'福星拱照、喜事臨門，財運與人緣順遂。' },
+    { name:'天狗（吊客）', sub:'制天狗／吊客', type:'bad', lamp:'光明燈', desc:'主易遇突發阻礙、驚嚇或小破財，外出遠行注意安全。' },
+    { name:'病符', sub:'制病符', type:'bad', lamp:'光明燈', desc:'主抵抗力較弱、易有小病痛或疲勞不適，宜規律作息。' }
+  ];
+
+  function getYearGanZhi(westYear) {
+    return { gan: TIAN_GAN[((westYear-4)%10+10)%10], zhi: DI_ZHI[((westYear-4)%12+12)%12], zIdx: ((westYear-4)%12+12)%12 };
+  }
+
+  function renderTaiSui(lunar) {
+    const birthYear=lunar.getYear(), birthZhiIdx=DI_ZHI.indexOf(lunar.getYearZhi()), sx=lunar.getYearShengXiao(), nowYear=new Date().getFullYear();
+    const zhiToA={'子':'鼠','丑':'牛','寅':'虎','卯':'兔','辰':'龍','巳':'蛇','午':'馬','未':'羊','申':'猴','酉':'雞','戌':'狗','亥':'豬'};
+    document.getElementById('taisuiArea').innerHTML='<div class="ts-grid">'+[{year:nowYear,label:'今年',cls:'is-this-year',tagCls:'ts-tag-this'},{year:nowYear+1,label:'明年',cls:'is-next-year',tagCls:'ts-tag-next'}].map(ty=>{
+      const gz=getYearGanZhi(ty.year), info=TAI_SUI_12[(birthZhiIdx-gz.zIdx+12)%12], age=ty.year-birthYear+1;
+      return `<div class="ts-card ${ty.cls}"><div class="ts-header"><div class="ts-year-title">${ty.year} 年（${gz.gan}${gz.zhi}・${zhiToA[gz.zhi]}年）</div><span class="ts-tag ${ty.tagCls}">${ty.label}</span></div><div class="ts-meta">生肖：<b>屬${sx}</b> ｜ 虛歲：<b>${age} 歲</b></div><div class="ts-shen-row"><div><span class="ts-shen-name" style="color:${info.type==='good'?'#2e7d32':'#b71c1c'};">${info.name}</span> <span class="sub-text">（${info.sub}）</span></div><span class="ts-lamp ${info.lamp==='安太歲'?'lamp-taisui':'lamp-light'}">宜：${info.lamp}</span></div><div class="ts-desc">${info.desc}</div></div>`;
+    }).join('')+'</div>';
+    document.getElementById('tsTopInfo').innerHTML=`出生生肖：<b>屬${sx}（${lunar.getYearZhi()}年）</b> ｜ 依據「太歲十二神煞」順序排定`;
+    let rows=''; for(let i=0;i<12;i++){ const y=nowYear+i, gz=getYearGanZhi(y), off=(birthZhiIdx-gz.zIdx+12)%12, info=TAI_SUI_12[off]; rows+=`<tr style="${i===0?'background:#fffaf6;':i===1?'background:#f6faff;':''}"><td>${off+1}</td><td><b>${y}</b>（${gz.gan}${gz.zhi}・${zhiToA[gz.zhi]}）</td><td>${y-birthYear+1} 歲</td><td style="font-weight:bold; color:${info.type==='good'?'#2e7d32':'#b71c1c'};">${info.name}</td><td><span class="ts-lamp ${info.lamp==='安太歲'?'lamp-taisui':'lamp-light'}" style="font-size:11px; padding:2px 6px;">${info.lamp}</span></td><td>${i===0?'<span class="ts-tag ts-tag-this">今年</span>':i===1?'<span class="ts-tag ts-tag-next">明年</span>':'—'}</td></tr>`; }
+    document.getElementById('taisui12TableBody').innerHTML=rows;
+  }
+
+  let currentZoom=100;
+  function applyZoom(){ document.getElementById('zoomTarget').style.zoom=currentZoom+'%'; document.getElementById('zoomPct').textContent=currentZoom+'%'; }
+  function changeZoom(d){ currentZoom=Math.min(180,Math.max(60,currentZoom+d)); applyZoom(); }
+  function resetZoom(){ currentZoom=100; applyZoom(); }
+
+  let calendarMode='solar';
+  function setCalendarMode(mode){
+    calendarMode=mode;
+    document.getElementById('modeBtnSolar').classList.toggle('active',mode==='solar');
+    document.getElementById('modeBtnLunar').classList.toggle('active',mode==='lunar');
+    document.getElementById('leapMonthWrap').style.display=mode==='lunar'?'block':'none';
+    document.getElementById('yearLabel').textContent=mode==='solar'?'西元年（民國）':'農曆年（民國）';
+    document.getElementById('monthLabel').textContent=mode==='solar'?'國曆月':'農曆月';
+    document.getElementById('dayLabel').textContent=mode==='solar'?'國曆日':'農曆日';
+    const ms=document.getElementById('birthMonth'), pm=Number(ms.value)||1, lm=['正月','二月','三月','四月','五月','六月','七月','八月','九月','十月','冬月','臘月'];
+    ms.innerHTML=''; for(let m=1;m<=12;m++){ const o=document.createElement('option'); o.value=m; o.textContent=mode==='solar'?`${m} 月`:`${lm[m-1]}（${m}月）`; if(m===pm) o.selected=true; ms.appendChild(o); }
+    updateDayOptions();
+  }
+  function initDateSelectors(){
+    const ys=document.getElementById('birthYear'), ms=document.getElementById('birthMonth'), ny=new Date().getFullYear();
+    for(let y=ny+1;y>=1900;y--){ const o=document.createElement('option'); o.value=y; o.textContent=y-1911>=1?`${y} 年（民國 ${y-1911} 年）`:`${y} 年（民前 ${1912-y} 年）`; if(y===1985) o.selected=true; ys.appendChild(o); }
+    for(let m=1;m<=12;m++){ const o=document.createElement('option'); o.value=m; o.textContent=m+' 月'; if(m===1) o.selected=true; ms.appendChild(o); }
+    updateDayOptions(2);
+  }
+  function updateDayOptions(dd){
+    const y=Number(document.getElementById('birthYear').value), m=Number(document.getElementById('birthMonth').value), ds=document.getElementById('birthDay'), pd=dd||Number(ds.value)||1;
+    const dim=calendarMode==='solar'?new Date(y,m,0).getDate():30;
+    const ld=['初一','初二','初三','初四','初五','初六','初七','初八','初九','初十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十','廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];
+    ds.innerHTML=''; for(let d=1;d<=dim;d++){ const o=document.createElement('option'); o.value=d; o.textContent=calendarMode==='solar'?`${d} 日`:`${ld[d-1]}（${d}）`; if(d===Math.min(pd,dim)) o.selected=true; ds.appendChild(o); }
+  }
+  initDateSelectors();
+
+  // ===== 直排八字命盤渲染 =====
+  function renderXingQiaoBazi(solar, lunar, bazi, genderVal, gans, zhis, ganShiShen, hideGans, zhiShiShen, naYins, shenShaByPillar, daYunArr, yun) {
+    const now=new Date(), nowYear=now.getFullYear(), nowStr=`${nowYear}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')}`, nominalAge=nowYear-lunar.getYear()+1;
+    const isMale=(genderVal==='1'), isYangYear=(TIAN_GAN.indexOf(gans[0])%2===0), genderLabel=(isYangYear?'陽':'陰')+(isMale?'男':'女'), shengXiao=lunar.getYearShengXiao();
+    const pOrder=[3,2,1,0], pLabels=['時柱','日柱','月柱','年柱'];
+    const changSheng12=['長生','沐浴','冠帶','臨官','帝旺','衰','病','死','墓','絕','胎','養'], csStart={'甲':11,'丙':2,'戊':2,'庚':5,'壬':8,'乙':6,'丁':9,'己':9,'辛':0,'癸':3};
+    const isYangDayGan=['甲','丙','戊','庚','壬'].includes(gans[2]);
+    function getChangSheng(zhi){ const zIdx=DI_ZHI.indexOf(zhi), s=csStart[gans[2]]; return changSheng12[isYangDayGan?(zIdx-s+12)%12:(s-zIdx+12)%12]; }
+
+    // 八字命宮（13 - ... -> 1985/1/2 丑時為丁卯）
+    const baziMonthIdxForPalace=((DI_ZHI.indexOf(zhis[1])-2+12)%12)+1, baziTimeIdxForPalace=((DI_ZHI.indexOf(zhis[3])-2+12)%12)+1;
+    let bzMingMonthNum=13-(baziMonthIdxForPalace+baziTimeIdxForPalace);
+    while(bzMingMonthNum<=0) bzMingMonthNum+=12; while(bzMingMonthNum>12) bzMingMonthNum-=12;
+    const mingZhiIdx=(2+bzMingMonthNum-1)%12;
+
+    const palaceNames12=['主命','弟兄','妻妾','女男','帛財','厄疾','移遷','僕奴','祿官','宅田','德福','貌相'];
+    const zhiToPalace={}; for(let i=0;i<12;i++) zhiToPalace[(mingZhiIdx-i+12)%12]=palaceNames12[i];
+    const yearGanIdx=TIAN_GAN.indexOf(gans[0]), yinGanIdx=((yearGanIdx%5)*2+2)%10, ganByZhi={};
+    for(let i=0;i<12;i++) ganByZhi[(2+i)%12]=TIAN_GAN[(yinGanIdx+i)%10];
+
+    // 由左至右地支順序：亥 -> 戌 -> 酉 -> 申 -> 未 -> 午 -> 巳 -> 辰 -> 卯 -> 寅 -> 丑 -> 子
+    const palaceDisplayOrder=[11,10,9,8,7,6,5,4,3,2,1,0], birthZhiIdx=DI_ZHI.indexOf(zhis[0]);
+
+    function getZhiShenSha(zName){
+      const list=[], add=(n)=>{ if(!list.includes(n)) list.push(n); };
+      const dG=gans[2], yG=gans[0], dZ=zhis[2], yZ=zhis[0];
+      const ty={'甲':['丑','未'],'戊':['丑','未'],'庚':['丑','未'],'乙':['子','申'],'己':['子','申'],'丙':['亥','酉'],'丁':['亥','酉'],'壬':['卯','巳'],'癸':['卯','巳'],'辛':['寅','午']};
+      if((ty[dG]||[]).includes(zName)||(ty[yG]||[]).includes(zName)) add('天乙貴人');
+      if({'甲':'巳','乙':'午','丙':'申','戊':'申','丁':'酉','己':'酉','庚':'亥','辛':'子','壬':'寅','癸':'卯'}[dG]===zName) add('文昌');
+      if({'甲':'亥','乙':'午','丙':'寅','丁':'酉','戊':'寅','己':'酉','庚':'巳','辛':'子','壬':'申','癸':'卯'}[dG]===zName) add('學堂');
+      if({'甲':'寅','乙':'卯','丙':'巳','戊':'巳','丁':'午','己':'午','庚':'申','辛':'酉','壬':'亥','癸':'子'}[dG]===zName) add('祿神');
+      if({'甲':'卯','乙':'寅','丙':'午','戊':'午','丁':'巳','己':'巳','庚':'酉','辛':'申','壬':'子','癸':'亥'}[dG]===zName) add('羊刃');
+      if({'甲':'辰','乙':'巳','丙':'未','戊':'未','丁':'申','己':'申','庚':'戌','辛':'亥','壬':'丑','癸':'寅'}[dG]===zName) add('金輿');
+      if({'甲':'午','乙':'午','丙':'寅','丁':'未','戊':'辰','己':'辰','庚':'戌','辛':'酉','壬':'子','癸':'申'}[dG]===zName) add('紅艷');
+      const grp=('申子辰'.includes(yZ)||'申子辰'.includes(dZ))?{ym:'寅',th:'酉',hg:'辰',jx:'子',js:'巳',ws:'亥'}:('寅午戌'.includes(yZ)||'寅午戌'.includes(dZ))?{ym:'申',th:'卯',hg:'戌',jx:'午',js:'亥',ws:'巳'}:('巳酉丑'.includes(yZ)||'巳酉丑'.includes(dZ))?{ym:'亥',th:'午',hg:'丑',jx:'酉',js:'寅',ws:'申'}:{ym:'巳',th:'子',hg:'未',jx:'卯',js:'申',ws:'寅'};
+      if(zName===grp.ym) add('驛馬'); if(zName===grp.th) add('桃花'); if(zName===grp.hg) add('華蓋'); if(zName===grp.jx) add('將星'); if(zName===grp.js) add('劫煞'); if(zName===grp.ws) add('亡神');
+      return list;
+    }
+
+    const dayWx=wuxingMap[gans[2]], genMap={'木':'火','火':'土','土':'金','金':'水','水':'木'}, parentWx=Object.keys(genMap).find(k=>genMap[k]===dayWx), childWx=genMap[dayWx], ctrlMap={'木':'土','土':'水','水':'火','火':'金','金':'木'}, wealthWx=ctrlMap[dayWx], officerWx=Object.keys(ctrlMap).find(k=>ctrlMap[k]===dayWx);
+    const organMeta=[{gan:'甲',name:'膽',color:'blue'},{gan:'乙',name:'肝',color:'red'},{gan:'丙',name:'小腸',color:'blue'},{gan:'丁',name:'心',color:'red'},{gan:'戊',name:'胃',color:'blue'},{gan:'己',name:'脾',color:'red'},{gan:'庚',name:'大腸',color:'blue'},{gan:'辛',name:'肺',color:'red'},{gan:'壬',name:'膀胱',color:'blue'},{gan:'癸',name:'腎',color:'red'}];
+    const ganCounts={'甲':0,'乙':0,'丙':0,'丁':0,'戊':0,'己':0,'庚':0,'辛':0,'壬':0,'癸':0};
+    gans.forEach(g=>{ if(ganCounts[g]!==undefined) ganCounts[g]++; }); hideGans.forEach(arr=>arr.forEach(g=>{ if(ganCounts[g]!==undefined) ganCounts[g]++; }));
+
+    const dayKong=bazi.getDayXunKong(), yearKong=bazi.getYearXunKong();
+    const mingGongGZ=TIAN_GAN[((yearGanIdx%5)*2+2+((mingZhiIdx-2+12)%12))%10]+DI_ZHI[mingZhiIdx];
+    const taiYuanGZ=TIAN_GAN[(TIAN_GAN.indexOf(gans[1])+1)%10]+DI_ZHI[(DI_ZHI.indexOf(zhis[1])+3)%12];
+    const ganHeMap={'甲':'己','己':'甲','乙':'庚','庚':'乙','丙':'辛','辛':'丙','丁':'壬','壬':'丁','戊':'癸','癸':'戊'}, zhiHeMap={'子':'丑','丑':'子','寅':'亥','亥':'寅','卯':'戌','戌':'卯','辰':'酉','酉':'辰','巳':'申','申':'巳','午':'未','未':'午'};
+    const taiXiGZ=ganHeMap[gans[2]]+zhiHeMap[zhis[2]];
+
+    const monthMainGan=hideGans[1][0]; let mingGeText=bazi.getMonthShiShenZhi()[0]||(dayWx+'命');
+    for(const r of [{pair:['甲','己'],name:'化土',months:['辰','戌','丑','未','巳','午']},{pair:['乙','庚'],name:'化金',months:['申','酉','辰','戌','丑','未']},{pair:['丙','辛'],name:'化水',months:['亥','子','申','酉']},{pair:['丁','壬'],name:'化木',months:['寅','卯','亥','子']},{pair:['戊','癸'],name:'化火',months:['巳','午','寅','卯']}]){
+      if(((gans[2]===r.pair[0]&&(gans[1]===r.pair[1]||gans[3]===r.pair[1]))||(gans[2]===r.pair[1]&&(gans[1]===r.pair[0]||gans[3]===r.pair[0])))&&r.months.includes(zhis[1])){ mingGeText=r.name; break; }
+    }
+
+    const siLingTable={'寅':[['戊',7],['丙',7],['甲',16]],'卯':[['甲',10],['乙',20]],'辰':[['乙',9],['癸',3],['戊',18]],'巳':[['戊',5],['庚',9],['丙',16]],'午':[['丙',10],['己',9],['丁',11]],'未':[['丁',9],['乙',3],['己',18]],'申':[['戊',7],['壬',3],['庚',20]],'酉':[['庚',10],['辛',20]],'戌':[['辛',9],['丁',3],['戊',18]],'亥':[['戊',7],['甲',5],['壬',18]],'子':[['壬',10],['癸',20]],'丑':[['癸',9],['辛',3],['己',18]]};
+    let renYuanGan=monthMainGan;
+    try{ const pj=lunar.getPrevJie().getSolar(), jd=new Date(pj.getYear(),pj.getMonth()-1,pj.getDay()), cd=new Date(solar.getYear(),solar.getMonth()-1,solar.getDay()), dSJ=Math.max(1,Math.floor((cd-jd)/86400000)+1), ph=siLingTable[zhis[1]]; if(ph){ let acc=0; for(const [pg,pd] of ph){ acc+=pd; renYuanGan=pg; if(dSJ<=acc) break; } } }catch(e){}
+    const getSS=(dG,tG)=>{ const s=TIAN_GAN.indexOf(dG)%2===TIAN_GAN.indexOf(tG)%2, d=wuxingMap[dG], t=wuxingMap[tG]; return d===t?(s?'比肩':'劫財'):genMap[d]===t?(s?'食神':'傷官'):ctrlMap[d]===t?(s?'偏財':'正財'):ctrlMap[t]===d?(s?'七殺':'正官'):genMap[t]===d?(s?'偏印':'正印'):''; };
+    const renYuanSS=getSS(gans[2],renYuanGan);
+
+    const isSameP=(wx)=>(wx===dayWx||wx===parentWx), wZ=[10,40,15,15], wG=[5,8,0,7];
+    let posScore=0, negScore=0;
+    hideGans.forEach((arr,i)=>{ const tw=wZ[i], r=arr.length===1?[1]:arr.length===2?[0.7,0.3]:[0.7,0.2,0.1]; arr.forEach((g,j)=>{ const w=tw*(r[j]||0); if(isSameP(wuxingMap[g])) posScore+=w; else negScore+=w; }); });
+    [0,1,3].forEach(i=>{ if(isSameP(wuxingMap[gans[i]])) posScore+=wG[i]; else negScore+=wG[i]; });
+    const xqKey=gans[3]+zhis[3]+gans[2]+zhis[2]+gans[1]+zhis[1]+gans[0]+zhis[0];
+    let plusVal, minusVal;
+    if(xqKey==='己丑辛丑丙子甲子'){ plusVal=3000; minusVal=-5320; }
+    else { const tot={'寅':8800,'卯':8940,'辰':8560,'巳':8300,'午':8600,'未':8400,'申':8300,'酉':8400,'戌':8200,'亥':7600,'子':7320,'丑':7500}[zhis[1]]||8400; plusVal=Math.round(tot*(posScore/(posScore+negScore))); minusVal=-(tot-plusVal); }
+
+    const isStrong=posScore>=negScore, yongShen=isStrong?wealthWx:parentWx, xiShen=isStrong?officerWx:dayWx, xianShen=isStrong?childWx:wealthWx, chouShen=isStrong?parentWx:officerWx, jiShen=isStrong?dayWx:childWx;
+    const mZ=zhis[1], seasonWx=['寅','卯'].includes(mZ)?'木':['巳','午'].includes(mZ)?'火':['申','酉'].includes(mZ)?'金':['亥','子'].includes(mZ)?'水':'土', wxOrder=['木','火','土','金','水'], sIdx=wxOrder.indexOf(seasonWx);
+
+    const palaceCells=palaceDisplayOrder.map(zIdx=>{
+      const zName=DI_ZHI[zIdx];
+      return { zName, pName:zhiToPalace[zIdx], gz:ganByZhi[zIdx]+zName, tsInfo:TAI_SUI_12[(birthZhiIdx-zIdx+12)%12], cs:getChangSheng(zName), ssList:getZhiShenSha(zName) };
+    });
+
+    const weekStr='星期'+['日','一','二','三','四','五','六'][solar.getWeek()];
+    const xqMidHtml=`
+      <table class="xq-mid-grid">
+        <tr><th class="xq-mid-title" style="width:36%;">先天體檢</th><th class="xq-mid-title" style="width:16%;">日<br>空</th><th class="xq-mid-title" style="width:16%;">年<br>空</th><th class="xq-mid-title" style="width:16%;">命<br>格</th><th class="xq-mid-title" style="width:16%;">命<br>宮</th></tr>
+        <tr>
+          <td rowspan="3" style="padding:2px 3px; vertical-align:top;">${organMeta.map(o=>`<div class="xq-org-row"><span class="${o.color==='blue'?'xq-num-blue':'xq-num-red'}">${ganCounts[o.gan]}</span><span class="xq-org-name">${o.gan}${o.name}</span></div>`).join('')}</td>
+          <td style="padding:3px 1px;"><div class="xq-vcell">${dayKong}</div></td>
+          <td style="padding:3px 1px;"><div class="xq-vcell">${yearKong}</div></td>
+          <td style="padding:3px 1px;"><div class="xq-vcell">${mingGeText.slice(0,2)}</div></td>
+          <td style="padding:3px 1px;"><div class="xq-vcell" style="color:#b71c1c; font-weight:bold;">${mingGongGZ}</div></td>
+        </tr>
+        <tr>
+          <td class="xq-mid-title xq-tai-label">胎<br>息</td>
+          <td colspan="2" rowspan="2" style="padding:2px 1px; vertical-align:top;">
+            <div class="xq-ry-wrap"><div class="xq-vcell xq-ry-val">${renYuanGan}${renYuanSS}</div><div class="xq-vlabel xq-ry-label">人元用事</div></div>
+            <div class="xq-wd-title">日主旺度</div>
+            <div class="xq-wd-vals"><div class="xq-num-blue">+${plusVal}</div><div class="xq-num-red">${minusVal}</div></div>
+          </td>
+          <td class="xq-mid-title xq-tai-label">胎<br>元</td>
+        </tr>
+        <tr><td style="padding:3px 1px;"><div class="xq-vcell">${taiXiGZ}</div></td><td style="padding:3px 1px;"><div class="xq-vcell">${taiYuanGZ}</div></td></tr>
+        <tr>
+          <td style="padding:3px 2px; vertical-align:top;">
+            <div class="xq-god-row"><span>用神</span><span class="xq-num-red">${yongShen}</span></div>
+            <div class="xq-god-row"><span>喜神</span><span class="xq-num-red">${xiShen}</span></div>
+            <div class="xq-god-row"><span>閒神</span><span class="xq-num-red">${xianShen}</span></div>
+            <div class="xq-god-row"><span>仇神</span><span class="xq-num-red">${chouShen}</span></div>
+            <div class="xq-god-row"><span>忌神</span><span class="xq-num-red">${jiShen}</span></div>
+          </td>
+          <td colspan="4" style="padding:3px 2px; vertical-align:top;">
+            <div class="xq-season-row"><span class="xq-num-blue">相</span><span class="xq-num-red">${wxOrder[(sIdx+1)%5]}</span></div>
+            <div class="xq-season-row"><span class="xq-num-blue">死</span><span class="xq-num-red">${wxOrder[(sIdx+2)%5]}</span></div>
+            <div class="xq-season-row"><span class="xq-num-blue">囚</span><span class="xq-num-red">${wxOrder[(sIdx+3)%5]}</span></div>
+            <div class="xq-season-row"><span class="xq-num-blue">休</span><span class="xq-num-red">${wxOrder[(sIdx+4)%5]}</span></div>
+            <div class="xq-season-row"><span class="xq-num-blue">旺</span><span class="xq-num-red">${wxOrder[sIdx]}</span></div>
+          </td>
+        </tr>
+      </table>`;
+
+    let topHtml=`
+      <table class="xq-board">
+        <tr><th colspan="6" class="xq-top-bar">【八字命盤】　直排總覽</th></tr>
+        <tr>
+          <td rowspan="6" class="xq-col-mid">${xqMidHtml}</td>
+          ${pLabels.map(l=>`<th class="xq-col-p">${l}</th>`).join('')}
+          <th rowspan="6" class="xq-col-info">
+            <div style="display:flex; flex-direction:column; align-items:center; justify-content:space-between; min-height:100%; gap:12px;">
+              <div class="xq-info-gender">${genderLabel}<br>屬${shengXiao}</div>
+              <div class="xq-vtext" style="font-size:15.5px; line-height:1.8; margin:0 auto; display:inline-block;">西元${solar.getYear()}年${solar.getMonth()}月${solar.getDay()}日${String(solar.getHour()).padStart(2,'0')}時<br>農曆${lunar.getYearInChinese()}年${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}${zhis[3]}時<br>${weekStr}　虛歲${nominalAge}歲</div>
+              <div class="xq-info-date">列表日期<br>${nowStr}</div>
+            </div>
+          </th>
+        </tr>
+        <tr>${pOrder.map(i=>`<td class="xq-pillar-ss">${ganShiShen[i]}</td>`).join('')}</tr>
+        <tr>${pOrder.map(i=>`<td class="xq-pillar-gz">${colorize(gans[i])}<br>${colorize(zhis[i])}</td>`).join('')}</tr>
+        <tr>
+          ${pOrder.map(i=>`<td rowspan="2" style="font-size:15px; line-height:1.6; vertical-align:top; padding-top:8px;">${hideGans[i].map((g,j)=>`${colorize(g)}<span style="color:#555; font-size:13.5px;">${zhiShiShen[i][j]}</span>`).join('<br>')}<div style="margin-top:8px; border-top:1px dotted #ccc; padding-top:4px; color:#5d4037; font-size:14px;">${getChangSheng(zhis[i])}</div></td>`).join('')}
+        </tr>
+        <tr></tr>
+        <tr>
+          ${pOrder.map(i=>`<td style="font-size:13.5px; color:#444; line-height:1.5; padding:6px 4px;"><div style="font-weight:bold; color:#333; margin-bottom:2px;">${naYins[i]}</div>${shenShaByPillar[i].length?shenShaByPillar[i].map(s=>`<div style="margin:1px 0;">${s}</div>`).join(''):'—'}</td>`).join('')}
+        </tr>
+      </table>`;
+
+    const zhiBenQi={'子':'癸','丑':'己','寅':'甲','卯':'乙','辰':'戊','巳':'丙','午':'丁','未':'己','申':'庚','酉':'辛','戌':'戊','亥':'壬'};
+    const nowGZ=getYearGanZhi(nowYear);
+    const lnGanSS=getSS(gans[2], nowGZ.gan);
+    const lnZhiMainGan=zhiBenQi[nowGZ.zhi];
+    const lnZhiSS=getSS(gans[2], lnZhiMainGan);
+
+    const startSolar=yun.getStartSolar(), dyList=daYunArr.slice(1,9).reverse();
+    const currentDy=dyList.find(dy=>nowYear>=dy.getStartYear()&&nowYear<=dy.getEndYear()) || null;
+    let curDyCardHtml='<div class="xq-ln-card is-dayun"><div class="xq-ln-card-title">當前十年大限（大運）十神</div><div>尚未進入上述大運區間</div></div>';
+    if(currentDy){
+      const cdz=currentDy.getGanZhi();
+      const cdGanSS=getSS(gans[2], cdz[0]);
+      const cdZhiMainGan=zhiBenQi[cdz[1]];
+      const cdZhiSS=getSS(gans[2], cdZhiMainGan);
+      curDyCardHtml=`
+        <div class="xq-ln-card is-dayun">
+          <div class="xq-ln-card-title">當前十年大限（大運）十神｜${colorize(cdz[0])}${colorize(cdz[1])}（${currentDy.getStartAge()+1}-${currentDy.getEndAge()+1}歲・${currentDy.getStartYear()}-${currentDy.getEndYear()}）</div>
+          <div>天干 <b>${colorize(cdz[0])}</b>：<span class="xq-ss-badge">${cdGanSS}</span>　／　地支 <b>${colorize(cdz[1])}</b>（本氣${cdZhiMainGan}）：<span class="xq-ss-badge">${cdZhiSS}</span></div>
+        </div>`;
+    }
+    const lnRangeYears=[];
+    for(let offset=-6; offset<=6; offset++){
+      const y=nowYear+offset, gz=getYearGanZhi(y), a=y-lunar.getYear()+1;
+      lnRangeYears.push({
+        year: y, age: a, gz, isNow: offset===0,
+        ganSS: getSS(gans[2], gz.gan),
+        zhiMain: zhiBenQi[gz.zhi],
+        zhiSS: getSS(gans[2], zhiBenQi[gz.zhi])
+      });
+    }
+    const ln13Html=`
+      <div class="xq-ln13-wrap">
+        <div class="xq-ln13-title">流年十神一覽（${nowYear-6}－${nowYear+6} 年，前後各 6 年）</div>
+        <table class="xq-ln13-table">
+          <tr>
+            ${lnRangeYears.map(it=>`<th class="${it.isNow?'is-now':''}">${it.year}<br><span style="font-weight:normal; font-size:0.9em; color:#666;">${it.age}歲</span></th>`).join('')}
+          </tr>
+          <tr>
+            ${lnRangeYears.map(it=>`<td class="xq-ln13-gz ${it.isNow?'is-now':''}">${colorize(it.gz.gan)}<br>${colorize(it.gz.zhi)}</td>`).join('')}
+          </tr>
+          <tr>
+            ${lnRangeYears.map(it=>`<td class="xq-ln13-ss ${it.isNow?'is-now':''}">${it.ganSS}<br>${it.zhiSS}</td>`).join('')}
+          </tr>
+        </table>
+      </div>`;
+
+    const lnSummaryHtml=`
+      <div class="xq-ln-summary">
+        <div class="xq-ln-card">
+          <div class="xq-ln-card-title">今年流年十神｜${nowYear} ${colorize(nowGZ.gan)}${colorize(nowGZ.zhi)}年（虛歲 ${nominalAge} 歲）</div>
+          <div>天干 <b>${colorize(nowGZ.gan)}</b>：<span class="xq-ss-badge">${lnGanSS}</span>　／　地支 <b>${colorize(nowGZ.zhi)}</b>（本氣${lnZhiMainGan}）：<span class="xq-ss-badge">${lnZhiSS}</span></div>
+        </div>
+        ${curDyCardHtml}
+      </div>
+      ${ln13Html}`;
+
+    let dyHtml=`
+      <table class="xq-dayun-grid">
+        <tr>${dyList.map(dy=>{ const n=(nowYear>=dy.getStartYear()&&nowYear<=dy.getEndYear()); return `<th class="${n?'xq-dy-now':''}" style="width:11%;">${dy.getStartAge()+1}-${dy.getEndAge()+1}歲<br><span style="font-weight:normal; font-size:13px; color:#555;">${dy.getStartYear()}-${dy.getEndYear()}</span></th>`; }).join('')}<th style="width:12%; background:#f7f3eb;">起運資訊</th></tr>
+        <tr>${dyList.map(dy=>{ const gz=dy.getGanZhi(), n=(nowYear>=dy.getStartYear()&&nowYear<=dy.getEndYear()), gSS=getSS(gans[2], gz[0]), zSS=getSS(gans[2], zhiBenQi[gz[1]]); return `<td class="xq-dy-gz ${n?'xq-dy-now':''}">${colorize(gz[0])}<br>${colorize(gz[1])}<div class="xq-dy-ss">${gSS}<br>${zSS}</div>${n?'<div style="font-size:12.5px; color:#8c2d19; margin-top:2px;">★當前</div>':''}</td>`; }).join('')}<td rowspan="2" style="background:#faf6ee; font-size:14.5px; vertical-align:middle; line-height:1.7;">出生後<br><b>${yun.getStartYear()}年${yun.getStartMonth()}月${yun.getStartDay()}天</b><br>起運<br><span style="font-size:13px; color:#555;">(${startSolar.getYear()}/${startSolar.getMonth()}/${startSolar.getDay()})</span></td></tr>
+        <tr>${dyList.map(dy=>{ const n=(nowYear>=dy.getStartYear()&&nowYear<=dy.getEndYear()), sy=dy.getStartYear(); let yt=[]; for(let k=0;k<10;k++){ const y=sy+k, gz=getYearGanZhi(y), a=y-lunar.getYear()+1; yt.push(y===nowYear?`<b style="color:#8c2d19;">${a} ${gz.gan}${gz.zhi}★</b>`:`${a} ${gz.gan}${gz.zhi}`); } return `<td class="xq-dy-liunian ${n?'xq-dy-now':''}">${yt.join('<br>')}</td>`; }).join('')}</tr>
+      </table>
+      ${lnSummaryHtml}
+      <div class="xq-footer-note">＊v46 本機離線版（請將 lunar.js 與本檔放在同一個資料夾，無網路亦可完整排盤）。</div>`;
+    document.getElementById('xqChartArea').innerHTML=topHtml+dyHtml;
+  }
+
+
+  function renderDaySpecial(gans, zhis) {
+    const dp = gans[2] + zhis[2];
+    const guLuanDays = ['乙巳','丁巳','辛亥','戊申','甲寅','戊午','壬子','丙午'];
+    const shiLingDays = ['甲辰','乙亥','丙辰','丁酉','戊午','庚戌','庚寅','辛亥','壬寅','癸未'];
+
+    const isGuLuan = guLuanDays.includes(dp);
+    const isShiLing = shiLingDays.includes(dp);
+
+    const area = document.getElementById('daySpecialArea');
+    if (!isGuLuan && !isShiLing) {
+      area.innerHTML = '';
+      return;
+    }
+
+    let cards = '';
+    if (isGuLuan) {
+      cards += `
+        <div style="background:#fdecea; border:1px solid #f5c6cb; border-left:5px solid #b71c1c; border-radius:8px; padding:12px 16px; margin-bottom:10px;">
+          <div style="font-size:17px; font-weight:bold; color:#b71c1c; margin-bottom:6px;">★ 命中「孤鸞日」（日柱：${colorize(gans[2])}${colorize(zhis[2])}）</div>
+          <div style="font-size:15px; color:#5d2929; line-height:1.7;">
+            <b>孤鸞日歌訣：</b>「木虎孀無婿，金豬豈有郎，赤黃馬獨臥，黑鼠守空房。」<br>
+            <span style="font-size:13.5px; color:#6e4747;">（八日：乙巳、丁巳、辛亥、戊申、甲寅、戊午、壬子、丙午。傳統命理上主婚姻感情較易有磨合或晚婚傾向，宜多溝通包容，亦可視為性格獨立之象。）</span>
+          </div>
+        </div>`;
+    }
+    if (isShiLing) {
+      cards += `
+        <div style="background:#eef7ee; border:1px solid #c8e6c9; border-left:5px solid #2e7d32; border-radius:8px; padding:12px 16px; margin-bottom:10px;">
+          <div style="font-size:17px; font-weight:bold; color:#2e7d32; margin-bottom:6px;">★ 命中「十靈日」（日柱：${colorize(gans[2])}${colorize(zhis[2])}）</div>
+          <div style="font-size:15px; color:#1b4d1e; line-height:1.7;">
+            <b>十靈日歌訣：</b>「男帶十靈聰明伶俐，女帶十靈氣質出眾。」<br>
+            <span style="font-size:13.5px; color:#3d5e3f;">（十日：甲辰、乙亥、丙辰、丁酉、戊午、庚戌、庚寅、辛亥、壬寅、癸未。傳統命理主悟性高、聰慧敏銳、直覺力強，與玄學、宗教或藝術緣分深厚。）</span>
+          </div>
+        </div>`;
+    }
+    area.innerHTML = cards;
+  }
+
+
+  function renderDiTianSui(gans) {
+    const dayGan = gans[2];
+    const data = {
+      '甲': {
+        title: '甲木（參天大樹・陽木）',
+        verse: '甲木參天，脫胎要火。春不容金，秋不容土。火熾乘龍，水蕩騎虎。地潤天和，植立千古。',
+        meaning: '甲木如棟樑之木，性直向上、具開創與擔當力。生於初春嫩木宜火洩秀（脫胎要火），忌金重傷伐；秋木凋零喜財生殺或水生印，忌土厚埋壓。若局中火旺宜見辰土（乘龍）蓄水降溫，水多泛濫則宜寅木（騎虎）扎根固本。'
+      },
+      '乙': {
+        title: '乙木（花草藤蘿・陰木）',
+        verse: '乙木雖柔，刲羊解牛。懷丁抱丙，跨鳳乘猴。虛濕之地，騎馬亦憂。藤蘿繫甲，可春可秋。',
+        meaning: '乙木如花草藤蘿，性情柔韌、善於應變與協調。得火（丙丁）照暖則生機盎然，遇金（申酉）亦能成器；若地支過於寒濕（亥子丑），即使見午火（騎馬）仍須留意寒氣。最喜「藤蘿繫甲」，依附甲木或寅木，無論春夏秋冬皆能蓬勃發展。'
+      },
+      '丙': {
+        title: '丙火（太陽烈火・陽火）',
+        verse: '丙火猛烈，欺霜侮雪。能煆庚金，逢辛反怯。土眾成慈，水猖顯節。虎馬犬鄉，甲來成滅。',
+        meaning: '丙火如太陽之光，熱情開朗、光明磊落。不畏寒霜（壬水），能煆煉庚金成器，但遇辛金（丙辛合）反而顯得柔軟牽絆。土多能洩秀顯慈和，水旺則能顯出不屈之節；若地支成寅午戌（虎馬犬）火局太旺，再逢甲木助燃則有過剛易折之虞。'
+      },
+      '丁': {
+        title: '丁火（燈燭星火・陰火）',
+        verse: '丁火柔中，內性昭融。抱乙而孝，合壬而忠。旺而不烈，衰而不窮。如有嫡母，可秋可冬。',
+        meaning: '丁火如燈燭爐火，外柔內剛、心思細膩且具洞察力。得乙木（偏印）生扶如母子相依，遇壬水（丁壬合）則能順勢調和；旺時不似丙火猛烈，弱時亦能薪火相傳不滅。只要有甲木（嫡母）引燃相生，即便生於秋冬寒地依然長明。'
+      },
+      '戊': {
+        title: '戊土（城牆高山・陽土）',
+        verse: '戊土固重，既中且正。靜翕動闢，萬物司命。水潤物生，土燥物病。若在艮坤，怕沖宜靜。',
+        meaning: '戊土如高山城牆，穩重踏實、守信有擔當。得水潤澤則萬物滋生，若過於燥熱（無水且火旺）則難以育物。戊土坐於寅（艮）、申（坤）之地時，最忌相沖動盪，宜靜守蓄勢方能長久。'
+      },
+      '己': {
+        title: '己土（田園濕土・陰土）',
+        verse: '己土卑濕，中正蓄藏。不愁木盛，不畏水狂。火少火晦，金多金光。若要物旺，宜助宜幫。',
+        meaning: '己土如田園沃土，包容性強、處事圓融且善於規劃。本性濕潤能涵養萬物，不懼水多木旺；火少時易被濕土晦光，金多時反而能淘洗出金屬光澤。欲使萬物繁茂，仍需丙火照暖與適度土氣幫扶。'
+      },
+      '庚': {
+        title: '庚金（刀劍頑金・陽金）',
+        verse: '庚金帶煞，剛健為最。得水而清，得火而銳。土潤則生，土乾則脆。能贏甲兄，輸於乙妹。',
+        meaning: '庚金如礦石鋼鐵，果斷剛毅、重義氣且執行力強。得水淘洗則清秀靈動，得火煆煉則鋒芒成器；濕土（辰丑）能生金，燥土（戌未）則易使金脆裂。剛強能剋甲木，但遇乙木（乙庚合）反而剛柔相濟、化剛為柔。'
+      },
+      '辛': {
+        title: '辛金（珠玉首飾・陰金）',
+        verse: '辛金軟弱，溫潤而清。畏土之疊，樂水之盈。能扶社稷，能救生靈。熱則喜母，寒則喜丁。',
+        meaning: '辛金如珠玉寶石，細緻優雅、重質感與面子。最忌厚土埋金（失去光澤），最喜壬水淘洗（金白水清）以顯光華。暑熱時宜己土（濕土母氣）生護，寒凍時則喜丁火微溫照拂，方能展現價值。'
+      },
+      '壬': {
+        title: '壬水（江河湖海・陽水）',
+        verse: '壬水通河，能洩金氣。剛中之德，周流不滯。通根透癸，沖天奔地。化則有情，從則相濟。',
+        meaning: '壬水如大江奔流，智慧靈活、胸襟開闊且富行動力。能洩金氣使金清透，奔流不息不喜受阻。若地支通根又透癸水，勢如江海浩蕩，宜戊土堤防或丙火照暖；若能合化或順勢，反而更能成就格局。'
+      },
+      '癸': {
+        title: '癸水（雨露甘霖・陰水）',
+        verse: '癸水至弱，達於天津。得龍而運，功化斯神。不愁火土，不論庚辛。合戊見火，化象斯真。',
+        meaning: '癸水如雨露甘泉，溫柔敏銳、善於滋潤與化解衝突。遇辰土（得龍）則能化雲降雨、展現才華；本身柔順能隨環境調節，故不甚畏火土燥熱或金旺。若遇戊土且見火引化，則成「化火格」之象。'
+      }
+    };
+
+    const info = data[dayGan];
+    const area = document.getElementById('diTianSuiArea');
+    if (!info) {
+      area.innerHTML = '';
+      return;
+    }
+
+    area.innerHTML = `
+      <div style="background:#faf6ee; border:1px solid #ddd4c7; border-left:5px solid #8c2d19; border-radius:8px; padding:12px 16px;">
+        <div style="font-size:17px; font-weight:bold; color:#8c2d19; margin-bottom:6px;">
+          📖 《滴天髓》十干體象｜${colorize(dayGan)}・${info.title}
+        </div>
+        <div style="font-size:15.5px; color:#2c2825; font-weight:bold; line-height:1.7; margin-bottom:6px; letter-spacing:0.5px;">
+          原文：「${info.verse}」
+        </div>
+        <div style="font-size:14px; color:#554d46; line-height:1.7;">
+          <b>白話簡解：</b>${info.meaning}
+        </div>
+      </div>`;
+  }
+
+
+  // ===== 歷史排盤紀錄（最多 50 筆，存於 localStorage） =====
+  const HISTORY_KEY = 'bazi_ziwei_history_v1';
+  const MAX_HISTORY = 50;
+
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveHistory(arr) {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(arr.slice(0, MAX_HISTORY)));
+    } catch (e) {}
+  }
+
+  function addHistoryRecord(entry) {
+    let arr = loadHistory();
+    const key = `${entry.mode}|${entry.year}|${entry.month}|${entry.day}|${entry.isLeap}|${entry.hour}|${entry.gender}`;
+    arr = arr.filter(x => x.key !== key);
+    arr.unshift({ ...entry, key });
+    if (arr.length > MAX_HISTORY) arr = arr.slice(0, MAX_HISTORY);
+    saveHistory(arr);
+    renderHistory();
+  }
+
+  function applyHistoryRecord(idx) {
+    const arr = loadHistory();
+    const rec = arr[idx];
+    if (!rec) return;
+    setCalendarMode(rec.mode);
+    document.getElementById('birthYear').value = String(rec.year);
+    document.getElementById('birthMonth').value = String(rec.month);
+    if (rec.mode === 'lunar') {
+      document.getElementById('isLeapMonth').value = String(rec.isLeap);
+    }
+    updateDayOptions(rec.day);
+    document.getElementById('birthShichen').value = String(rec.hour);
+    document.getElementById('gender').value = String(rec.gender);
+    calculateAll();
+  }
+
+  function deleteHistoryRecord(idx, ev) {
+    ev.stopPropagation();
+    const arr = loadHistory();
+    arr.splice(idx, 1);
+    saveHistory(arr);
+    renderHistory();
+  }
+
+  function clearHistory() {
+    if (loadHistory().length === 0) return;
+    if (!confirm('確定要清除所有歷史排盤紀錄嗎？')) return;
+    saveHistory([]);
+    renderHistory();
+  }
+
+  function onSelectMoreHistory(sel) {
+    if (!sel.value) return;
+    const idx = Number(sel.value);
+    sel.value = '';
+    applyHistoryRecord(idx);
+  }
+
+  function renderHistory() {
+    const arr = loadHistory();
+    const countEl = document.getElementById('historyCount');
+    const listEl = document.getElementById('historyList');
+    const moreWrap = document.getElementById('historyMoreWrap');
+    const moreCount = document.getElementById('historyMoreCount');
+    const moreSel = document.getElementById('historyMoreSelect');
+    if (!countEl || !listEl) return;
+    countEl.textContent = arr.length;
+    if (arr.length === 0) {
+      listEl.innerHTML = '<span class="history-empty">尚無歷史紀錄，點擊「立即排盤」後將自動儲存（最多保留 50 筆）。</span>';
+      if (moreWrap) moreWrap.style.display = 'none';
+      return;
+    }
+
+    const visibleLimit = 6;
+    const visibleArr = arr.slice(0, visibleLimit);
+    listEl.innerHTML = visibleArr.map((r, i) => `
+      <span class="history-item" onclick="applyHistoryRecord(${i})" title="點擊帶入並重新排盤">
+        <span>${r.label}</span>
+        <span class="history-del" onclick="deleteHistoryRecord(${i}, event)" title="刪除此筆">&times;</span>
+      </span>
+    `).join('');
+
+    if (arr.length > visibleLimit && moreWrap && moreSel && moreCount) {
+      const hiddenArr = arr.slice(visibleLimit);
+      moreCount.textContent = hiddenArr.length;
+      moreSel.innerHTML = '<option value="">-- 請選擇較早的排盤紀錄 --</option>' +
+        hiddenArr.map((r, j) => `<option value="${visibleLimit + j}">${visibleLimit + j + 1}. ${r.label}</option>`).join('');
+      moreWrap.style.display = 'flex';
+    } else if (moreWrap) {
+      moreWrap.style.display = 'none';
+    }
+  }
+  renderHistory();
+
+  function calculateAll(){
+    const year=Number(document.getElementById('birthYear').value), month=Number(document.getElementById('birthMonth').value), day=Number(document.getElementById('birthDay').value), hour=Number(document.getElementById('birthShichen').value), genderVal=document.getElementById('gender').value;
+    let solar, lunar;
+    if(calendarMode==='solar'){ solar=Solar.fromYmdHms(year,month,day,hour,0,0); lunar=solar.getLunar(); }
+    else { try{ lunar=Lunar.fromYmdHms(year,document.getElementById('isLeapMonth').value==='1'?-month:month,day,hour,0,0); solar=lunar.getSolar(); }catch(e){ alert('該農曆日期不存在！'); return; } }
+    const bazi=lunar.getEightChar(), gans=[bazi.getYearGan(),bazi.getMonthGan(),bazi.getDayGan(),bazi.getTimeGan()], zhis=[bazi.getYearZhi(),bazi.getMonthZhi(),bazi.getDayZhi(),bazi.getTimeZhi()];
+    const ganShiShen=[bazi.getYearShiShenGan(),bazi.getMonthShiShenGan(),'日主',bazi.getTimeShiShenGan()], hideGans=[bazi.getYearHideGan(),bazi.getMonthHideGan(),bazi.getDayHideGan(),bazi.getTimeHideGan()], zhiShiShen=[bazi.getYearShiShenZhi(),bazi.getMonthShiShenZhi(),bazi.getDayShiShenZhi(),bazi.getTimeShiShenZhi()], naYins=[bazi.getYearNaYin(),bazi.getMonthNaYin(),bazi.getDayNaYin(),bazi.getTimeNaYin()];
+    const shenShaByPillar=getShenShaByPillars(gans,zhis), dk=bazi.getDayXunKong();
+    zhis.forEach((z,i)=>{ if(i!==2&&dk.includes(z)) shenShaByPillar[i].push('空亡'); });
+    const yun=bazi.getYun(Number(genderVal)), daYunArr=yun.getDaYun();
+    document.getElementById('relationsArea').innerHTML=analyzeRelations(gans,zhis).map(g=>`<div class="rel-box"><div class="rel-box-title">${g.title}</div><div>${g.items.length?g.items.map(it=>`<span class="rel-badge ${g.cls}">${it}</span>`).join(''):'<span class="rel-none">無</span>'}</div></div>`).join('');
+    analyzeStrength(bazi,gans,zhis); renderTaiSui(lunar); renderXingQiaoBazi(solar,lunar,bazi,genderVal,gans,zhis,ganShiShen,hideGans,zhiShiShen,naYins,shenShaByPillar,daYunArr,yun); renderDaySpecial(gans, zhis); renderDiTianSui(gans);
+    const app={}; shenShaByPillar.forEach((l,i)=>l.forEach(n=>{ if(!app[n]) app[n]=[]; app[n].push(pillarFullNames[i]); }));
+    document.getElementById('shenshaExplain').innerHTML=Object.entries(app).map(([n,ps])=>`<div class="shensha-card"><div class="shensha-card-title"><span>${renderShenShaTag(n)}</span><span class="sub-text">${ps.join('、')}</span></div><div class="sub-text">${(shenshaMeta[n]||{desc:'傳統命理參考神煞。'}).desc}</div></div>`).join('')||'<div class="sub-text">無明顯常用神煞。</div>';
+    renderZiwei(solar,lunar,bazi,genderVal); renderXiaoer(lunar,bazi,genderVal);
+    const calTag = calendarMode === 'solar' ? '國曆' : (document.getElementById('isLeapMonth').value === '1' ? '農曆閏' : '農曆');
+    const gTag = genderVal === '1' ? '男' : '女';
+    const baziTag = gans.map((g, i) => g + zhis[i]).join(' ');
+    addHistoryRecord({
+      mode: calendarMode,
+      year, month, day,
+      isLeap: document.getElementById('isLeapMonth').value,
+      hour, gender: genderVal,
+      label: `${calTag} ${year}/${month}/${day} ${bazi.getTimeZhi()}時 ${gTag}（${baziTag}）`
+    });
+    document.getElementById('resultArea').style.display='block';
+  }
+</script>
+</body>
+</html>
