@@ -1,0 +1,27 @@
+name: Build iOS App
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install & Sync
+        run: |
+          npm install
+          npx cap sync ios
+      - name: Build Unsigned IPA
+        run: |
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
+          mkdir -p Payload
+          cp -r build/Release-iphoneos/App.app Payload/
+          zip -r bazi-app.ipa Payload
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: bazi-app-ipa
+          path: ios/App/bazi-app.ipa
